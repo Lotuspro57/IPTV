@@ -1,6 +1,10 @@
 package com.emerald.iptv
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.media.AudioManager
+import android.provider.Settings
+import android.webkit.JavascriptInterface
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -73,6 +77,8 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             cacheMode = WebSettings.LOAD_DEFAULT
         }
+
+        webView.addJavascriptInterface(DeviceBridge(), "AndroidBridge")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
@@ -161,6 +167,42 @@ class MainActivity : AppCompatActivity() {
         root.removeAllViews()
         webView.destroy()
         super.onDestroy()
+    }
+
+
+    /** Lets the page's swipe gestures control real screen brightness and system media volume. */
+    inner class DeviceBridge {
+        private val audio get() = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+        @JavascriptInterface
+        fun setBrightness(v: Float) {
+            runOnUiThread {
+                val lp = window.attributes
+                lp.screenBrightness = v.coerceIn(0.03f, 1f)
+                window.attributes = lp
+            }
+        }
+
+        @JavascriptInterface
+        fun getBrightness(): Float {
+            val cur = window.attributes.screenBrightness
+            if (cur >= 0f) return cur
+            return try {
+                Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+            } catch (e: Exception) { 0.5f }
+        }
+
+        @JavascriptInterface
+        fun setVolume(v: Float) {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v.coerceIn(0f, 1f) * max), 0)
+        }
+
+        @JavascriptInterface
+        fun getVolume(): Float {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            return audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+        }
     }
 
     /** Native fetch + permissive CORS headers so hls.js / fetch() can read any stream host. */

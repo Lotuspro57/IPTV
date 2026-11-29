@@ -330,6 +330,20 @@ button:hover, .tbtn:hover, .discover-btn:hover, .pctrl-btn:hover, .top-tab-btn:h
 .pctrl-btn, #ts-toggle, .npb-theater-btn { text-shadow: 0 1px 4px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.9) }
 
 #switch-badge{position:absolute;top:14px;left:14px;z-index:50;display:none;color:var(--text-muted);padding:4px 10px;border:1px solid var(--border-bright);border-radius:6px;font-size:.65rem;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.95);pointer-events:none}
+
+/* ── SWIPE GESTURES + FIT ── */
+#dim-layer{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4}
+/* leaves the bottom strip free so the native video controls + now-playing bar stay tappable */
+#gesture-layer{position:absolute;left:0;right:0;top:0;bottom:84px;z-index:5;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#gesture-hud{position:absolute;top:50%;transform:translateY(-50%);z-index:12;display:none;flex-direction:column;align-items:center;gap:8px;color:#fff;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.95)}
+#gesture-hud.left{left:7%}#gesture-hud.right{right:7%}
+#gesture-hud.show{display:flex}
+.gh-icon{font-size:1.5rem;line-height:1}
+.gh-bar{width:6px;height:120px;border-radius:3px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.35);position:relative;overflow:hidden}
+.gh-fill{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:3px}
+.gh-pct{font-size:.72rem;font-weight:700;font-family:'JetBrains Mono',monospace}
+#main-workspace.fit-cover video{object-fit:cover !important}
+#main-workspace.fit-fill video{object-fit:fill !important}
 </style>
 </head>
 <body>
@@ -383,12 +397,18 @@ button:hover, .tbtn:hover, .discover-btn:hover, .pctrl-btn:hover, .top-tab-btn:h
     <button class="pctrl-btn" id="btn-prev" onclick="playAdjacentChannel(-1)" title="Previous channel">◀ Prev</button>
     <button class="pctrl-btn danger" id="btn-fav-current" onclick="toggleFavCurrentChannel()" title="Add to favourites">☆ Fav</button>
     <button class="pctrl-btn" id="btn-next" onclick="playAdjacentChannel(1)" title="Next channel">Next ▶</button>
+    <button class="pctrl-btn" id="btn-fit" onclick="cycleFit()" title="Change picture fit: Fit / Zoom / Stretch">▭ Fit</button>
     <button class="pctrl-btn" id="btn-fullscreen" onclick="toggleTheaterMode()" title="Fullscreen">⛶</button>
   </div>
 
   <!-- autoplay indicator -->
   <div id="autoplay-badge">⚡ AUTO</div>
   <div id="switch-badge">⏳ Loading channel…</div>
+
+  <!-- brightness dimmer + swipe layer + level indicator -->
+  <div id="dim-layer"></div>
+  <div id="gesture-layer" title="Swipe up/down: left side = brightness, right side = volume"></div>
+  <div id="gesture-hud"><div class="gh-icon" id="gh-icon">☀</div><div class="gh-bar"><div class="gh-fill" id="gh-fill"></div></div><div class="gh-pct" id="gh-pct">100%</div></div>
 
   <!-- theater mode channel switcher overlay -->
   <div id="theater-switcher">
@@ -2344,6 +2364,115 @@ function updateFavCurrentBtn() {
   btn.style.color = on ? '#e879f9' : '';
   btn.style.borderColor = on ? '#e879f9' : '';
 }
+
+// ════════════════════════════════════════════════════════════
+//  SWIPE GESTURES (left = brightness, right = volume) + PICTURE FIT
+//  Inside the Android app these drive the real screen brightness and
+//  system volume (AndroidBridge); in a browser, brightness is a dimmer
+//  overlay and volume is the video's own volume.
+// ════════════════════════════════════════════════════════════
+const BRIGHT_KEY = 'iptv_pro_brightness_v1', FIT_KEY = 'iptv_pro_fit_v1';
+const FIT_MODES = [
+  { k: 'contain', cls: '',          label: '▭ Fit',     name: 'Fit (original shape)' },
+  { k: 'cover',   cls: 'fit-cover', label: '⤢ Zoom',    name: 'Zoom (fill screen, crop edges)' },
+  { k: 'fill',    cls: 'fit-fill',  label: '⇔ Stretch', name: 'Stretch (fill screen)' },
+];
+const AB = window.AndroidBridge || null;
+let brightness = 1, fitIdx = 0, ghTimer = null;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+
+function applyBrightness(v) {
+  brightness = clamp01(v);
+  if (AB) { try { AB.setBrightness(Math.max(0.03, brightness)); } catch (e) {} }
+  else document.getElementById('dim-layer').style.opacity = (1 - (0.15 + 0.85 * brightness)).toFixed(3);
+  try { localStorage.setItem(BRIGHT_KEY, String(brightness)); } catch (e) {}
+}
+function getVolume() {
+  if (AB) { try { return clamp01(AB.getVolume()); } catch (e) {} }
+  const v = document.getElementById('vid');
+  return v ? (v.muted ? 0 : v.volume) : 1;
+}
+function setVolume(x) {
+  x = clamp01(x);
+  if (AB) { try { AB.setVolume(x); } catch (e) {} return; }
+  const v = document.getElementById('vid');
+  if (v) { v.volume = x; v.muted = x === 0; }
+}
+function showGestureHud(kind, value, side) {
+  const hud = document.getElementById('gesture-hud');
+  hud.classList.remove('left', 'right'); hud.classList.add(side, 'show');
+  document.getElementById('gh-icon').textContent =
+    kind === 'bright' ? '☀' : (value === 0 ? '🔇' : value < 0.5 ? '🔉' : '🔊');
+  document.getElementById('gh-fill').style.height = Math.round(value * 100) + '%';
+  document.getElementById('gh-pct').textContent = Math.round(value * 100) + '%';
+  clearTimeout(ghTimer);
+  ghTimer = setTimeout(() => hud.classList.remove('show'), 900);
+}
+
+(function initGestures() {
+  const layer = document.getElementById('gesture-layer');
+  let st = null;
+
+  layer.addEventListener('pointerdown', e => {
+    const r = layer.getBoundingClientRect();
+    st = { id: e.pointerId, x: e.clientX, y: e.clientY, h: r.height, mode: null,
+           side: (e.clientX - r.left) < r.width / 2 ? 'left' : 'right', start: 0 };
+    showPlayerControls();
+    try { layer.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  layer.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dy = e.clientY - st.y, dx = e.clientX - st.x;
+    if (!st.mode) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+        st.mode = st.side === 'left' ? 'bright' : 'vol';
+        st.start = st.mode === 'bright' ? brightness : getVolume();
+        st.y = e.clientY; // measure from where the swipe actually began
+      } else return;
+    }
+    const v = clamp01(st.start - (e.clientY - st.y) / (st.h * 0.6));
+    if (st.mode === 'bright') applyBrightness(v); else setVolume(v);
+    showGestureHud(st.mode, v, st.side);
+    e.preventDefault();
+  });
+  const end = e => { if (st && e.pointerId === st.id) st = null; };
+  layer.addEventListener('pointerup', end);
+  layer.addEventListener('pointercancel', end);
+
+  // Desktop: mouse wheel does the same (left half = brightness, right half = volume)
+  layer.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = layer.getBoundingClientRect();
+    const left = (e.clientX - r.left) < r.width / 2;
+    const step = e.deltaY < 0 ? 0.05 : -0.05;
+    const v = clamp01((left ? brightness : getVolume()) + step);
+    if (left) applyBrightness(v); else setVolume(v);
+    showGestureHud(left ? 'bright' : 'vol', v, left ? 'left' : 'right');
+  }, { passive: false });
+
+  // restore saved brightness / fit
+  try {
+    const b = parseFloat(localStorage.getItem(BRIGHT_KEY));
+    if (!isNaN(b)) applyBrightness(b);
+    else if (AB) { try { brightness = clamp01(AB.getBrightness()); } catch (e) {} }
+    const f = parseInt(localStorage.getItem(FIT_KEY), 10);
+    if (f >= 0 && f < FIT_MODES.length) { fitIdx = f; }
+  } catch (e) {}
+  applyFit(false);
+})();
+
+function applyFit(toast) {
+  const ws = document.getElementById('main-workspace');
+  FIT_MODES.forEach(m => m.cls && ws.classList.remove(m.cls));
+  const m = FIT_MODES[fitIdx];
+  if (m.cls) ws.classList.add(m.cls);
+  const b = document.getElementById('btn-fit');
+  if (b) b.textContent = m.label;
+  if (toast) showToast('Screen: ' + m.name, 'success');
+  try { localStorage.setItem(FIT_KEY, String(fitIdx)); } catch (e) {}
+}
+function cycleFit() { fitIdx = (fitIdx + 1) % FIT_MODES.length; applyFit(true); showPlayerControls(); }
+
 
 // Called by the Android wrapper on the hardware Back button.
 // Returns true if the page handled it (closed something), false to let the app exit.
