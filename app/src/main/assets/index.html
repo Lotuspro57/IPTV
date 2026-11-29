@@ -1,0 +1,2359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emerald IPTV Pro · Live Streaming</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="hls.min.js"></script>
+<style>
+:root {
+  --bg-main:#141414; --bg-card:#181818; --bg-elevated:#232323;
+  --bg-hover:#2a2a2a; --bg-deep:#000000;
+  --accent:#E50914; --accent-dim:rgba(229,9,20,0.18); --accent-glow:rgba(229,9,20,0.45);
+  --text-main:#ffffff; --text-muted:#b3b3b3; --text-dim:#666666;
+  --gold:#f5a623; --gold-dim:rgba(245,166,35,0.12); --gold-glow:rgba(245,166,35,0.35);
+  --danger:#ff6b35; --warn:#fbbf24;
+  --border:#2a2a2a; --border-bright:#404040;
+  --sidebar-w:150px; --tray-w:140px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg-main);color:var(--text-main);height:100vh;display:flex;overflow:hidden;font-family:'Inter',sans-serif}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* ── TAB BAR (top of sidebar) ── */
+.top-tab-bar{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;padding:6px 8px;gap:6px}
+.top-tab-btn{flex:1;padding:6px 4px;border-radius:8px;text-align:center;cursor:pointer;background:transparent;border:1px solid transparent;color:var(--text-dim);transition:all .18s;display:flex;flex-direction:column;align-items:center;gap:1px;font-family:"Inter",sans-serif}
+.top-tab-btn:hover{color:var(--text-muted);background:var(--bg-hover);border-color:var(--border-bright)}
+.top-tab-btn.active-tab{color:var(--accent);background:var(--accent-dim);border-color:var(--accent)}
+.tt-icon{font-size:.85rem;line-height:1}
+.tt-label{font-size:.56rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+
+#sidebar-categories{flex-direction:column;flex:1;overflow:hidden}
+
+#options-panel{display:none;flex:1;overflow-y:auto;flex-direction:column;padding:14px;gap:10px}
+#options-panel::-webkit-scrollbar{width:7px;background:var(--bg-deep)}
+#options-panel::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:4px}
+
+/* ── SIDEBAR ── */
+#sidebar{width:var(--sidebar-w);background:var(--bg-card);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;z-index:10}
+.brand{padding:18px 16px 14px;border-bottom:1px solid var(--border)}
+.brand-eye{font-size:.6rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--text-dim);font-family:'JetBrains Mono',monospace}
+.brand-name{font-size:1.15rem;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:7px;margin:4px 0 3px}
+.brand-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent-glow);animation:pulse-dot 2s ease-in-out infinite;flex-shrink:0}
+.brand-sub{font-size:.68rem;color:var(--text-muted);font-weight:600;letter-spacing:.03em}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(.85)}}
+
+/* scan strip */
+.scan-strip{padding:8px 14px;background:var(--bg-deep);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;min-height:36px;position:relative}
+.ss-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.ss-dot.idle{background:var(--text-dim)}
+.ss-dot.scanning{background:var(--accent);animation:pulse-dot .8s ease-in-out infinite}
+.ss-dot.done{background:#34d399}
+.ss-text{font-size:.63rem;font-family:'JetBrains Mono',monospace;color:var(--text-muted);flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ss-counts{font-size:.62rem;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.ss-counts .ok{color:#34d399}.ss-counts .dead{color:var(--danger)}
+.ss-bar{position:absolute;bottom:0;left:0;height:2px;background:linear-gradient(90deg,var(--accent),#34d399);transition:width .4s ease;border-radius:0 1px 1px 0}
+
+/* category buttons — bigger, cleaner */
+.cat-label{font-size:.58rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim);padding:12px 16px 6px;font-family:'JetBrains Mono',monospace}
+.cat-list{list-style:none;padding:0 10px 12px;display:flex;flex-direction:column;gap:3px;overflow-y:auto;flex:1}
+.cat-btn{width:100%;padding:8px 12px;border-radius:8px;font-size:.82rem;font-weight:500;text-align:left;cursor:pointer;transition:all .18s;color:var(--text-muted);background:transparent;border:1px solid transparent;display:flex;flex-direction:column;gap:3px;position:relative;flex-shrink:0}
+.cat-btn-top{display:flex;align-items:center;gap:9px;width:100%;min-width:0}
+.cat-btn-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cat-live-count{align-self:flex-end;font-size:.62rem;font-family:'JetBrains Mono',monospace;color:var(--text-dim);background:var(--bg-deep);padding:2px 7px;border-radius:10px;border:1px solid var(--border);flex-shrink:0}
+.cat-btn .cat-emoji{font-size:1rem;flex-shrink:0;width:22px;text-align:center}
+.cat-btn:hover{background:var(--bg-hover);color:var(--text-main);border-color:var(--border-bright)}
+.cat-btn.active{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);font-weight:700}
+.cat-btn.active::before{content:'';position:absolute;left:0;top:18%;bottom:18%;width:3px;background:var(--accent);border-radius:0 3px 3px 0}
+.cat-live-count.has-live{color:var(--accent);border-color:var(--accent-dim)}
+
+/* ── WORKSPACE ── */
+#main-workspace{flex:1;height:100vh;position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#main-workspace:fullscreen{width:100vw;height:100vh}
+#main-workspace::after{content:'';position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:2}
+video{width:100%;height:100%;object-fit:contain;z-index:1}
+video::-webkit-media-controls-fullscreen-button{display:none}
+.placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,#1a1a1a 0%,#000000 70%)}
+.ph-icon{width:60px;height:60px;border-radius:50%;border:1px solid var(--border-bright);display:flex;align-items:center;justify-content:center;font-size:1.5rem;background:var(--bg-elevated);box-shadow:0 0 30px rgba(229,9,20,.08)}
+.ph-title{font-size:.88rem;font-weight:600;color:var(--text-muted)}
+.ph-sub{font-size:.7rem;color:var(--text-dim);font-family:'JetBrains Mono',monospace}
+
+.npb{position:absolute;bottom:0;left:0;right:0;padding:10px 16px;background:linear-gradient(0deg,rgba(0,0,0,.95),transparent);display:none;align-items:center;gap:10px;z-index:9}
+.npb.vis{display:flex}
+.npb-live{background:#ef4444;color:#fff;font-size:.58rem;font-weight:700;letter-spacing:.08em;padding:2px 6px;border-radius:3px;animation:blink 1.5s ease-in-out infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.6}}
+.npb-title{font-size:.82rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.npb-cat{font-size:.63rem;color:var(--text-muted);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.npb-theater-btn{margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.06);border:1px solid var(--border-bright);color:var(--text-muted);padding:5px 11px;border-radius:16px;font-size:.66rem;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;opacity:1}
+.npb-theater-btn.controls-hidden{opacity:0;pointer-events:none}
+.npb-theater-btn:hover{background:rgba(255,255,255,.12);color:var(--text-main)}
+.npb-theater-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.qhud{position:absolute;top:14px;right:14px;z-index:50;display:none;align-items:center;gap:8px;background:rgba(20,20,20,.92);border:1px solid var(--border-bright);padding:6px 12px;border-radius:8px;backdrop-filter:blur(12px);opacity:1;transition:opacity .3s}
+.qhud.controls-hidden{opacity:0;pointer-events:none}
+.qhud-label{font-size:.63rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);font-family:'JetBrains Mono',monospace}
+.qhud select{background:var(--bg-deep);color:var(--text-main);border:1px solid var(--border-bright);padding:4px 8px;font-size:.72rem;border-radius:5px;cursor:pointer;outline:none;font-family:'JetBrains Mono',monospace}
+
+/* ── THEATER MODE ── */
+/* Hides the sidebar + tray; #main-workspace is already flex:1 in the body
+   flex row, so it fills the freed space with no layout changes needed there. */
+body.theater-active #sidebar,
+body.theater-active #tray{display:none}
+
+#theater-switcher{
+  position:absolute;top:0;right:0;bottom:60px;width:300px;z-index:8;
+  display:none;flex-direction:column;padding:64px 12px 16px;overflow-y:auto;
+  background:linear-gradient(90deg,transparent,rgba(0,0,0,.72) 20%,rgba(0,0,0,.93));
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+body.theater-active #theater-switcher{display:flex}
+body.ts-open #theater-switcher{opacity:1;pointer-events:auto}
+
+/* Arrow toggle — always visible (not hover-gated) so it works on touch too */
+#ts-toggle{
+  position:absolute;top:50%;right:0;transform:translateY(-50%);
+  width:26px;height:64px;border-radius:8px 0 0 8px;
+  background:rgba(20,20,20,.92);border:1px solid var(--border-bright);border-right:none;
+  color:var(--accent);font-size:1.1rem;cursor:pointer;z-index:9;padding:0;
+  display:none;align-items:center;justify-content:center;transition:right .25s;
+}
+body.theater-active #ts-toggle{display:flex}
+body.ts-open #ts-toggle{right:300px}
+
+.ts-head{font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);margin:0 0 10px;padding:0 8px}
+.ts-list{display:flex;flex-direction:column;gap:2px}
+.ts-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;cursor:pointer;transition:background .15s;flex-shrink:0}
+.ts-row:hover{background:rgba(255,255,255,.07)}
+.ts-row.active{background:var(--accent-dim);box-shadow:inset 0 0 0 1px var(--accent)}
+.ts-logo{width:38px;height:38px;border-radius:50%;flex-shrink:0;background:var(--bg-deep);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ts-logo img{width:100%;height:100%;object-fit:cover}
+.ts-fallback{font-size:1.05rem}
+.ts-info{flex:1;min-width:0}
+.ts-name{font-size:.78rem;font-weight:700;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-row.active .ts-name{color:var(--accent)}
+.ts-sub{display:flex;align-items:center;gap:5px;font-size:.62rem;color:var(--text-dim);font-family:'JetBrains Mono',monospace;margin-top:2px;text-transform:uppercase;letter-spacing:.03em}
+.ts-live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 5px var(--accent-glow);flex-shrink:0}
+
+/* ── RIGHT TRAY ── */
+#tray{width:var(--tray-w);background:var(--bg-card);border-left:1px solid var(--border);display:flex;flex-direction:column;height:100vh;flex-shrink:0;z-index:10}
+.tray-head{padding:14px 14px 10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.tray-title-row{display:flex;align-items:center;justify-content:space-between}
+.tray-title{font-size:.95rem;font-weight:700;letter-spacing:-.01em}
+.tray-badge{font-size:.64rem;font-weight:600;font-family:'JetBrains Mono',monospace;color:var(--text-dim);background:var(--bg-deep);padding:3px 9px;border-radius:20px;border:1px solid var(--border)}
+.search-wrap{position:relative}
+.search-wrap .ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:.75rem;color:var(--text-dim);pointer-events:none}
+.tray-search{width:100%;background:var(--bg-deep);border:1px solid var(--border);border-radius:8px;padding:9px 12px 9px 34px;font-size:.82rem;color:var(--text-main);outline:none;font-family:'Inter',sans-serif;transition:border-color .15s}
+.tray-search::placeholder{color:var(--text-dim)}
+.tray-search:focus{border-color:var(--accent);background:var(--bg-elevated)}
+.tray-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tbtn{background:var(--bg-elevated);color:var(--text-muted);border:1px solid var(--border);padding:8px 4px;font-size:.72rem;font-weight:600;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s}
+.discover-btn{width:100%;background:var(--accent);color:#fff;border:none;padding:11px 4px;font-size:.78rem;font-weight:700;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;margin-bottom:10px}
+.discover-btn:hover{background:#c40812}
+.discover-btn:disabled{opacity:.5;cursor:not-allowed}
+.tbtn:hover{background:var(--bg-hover);color:var(--text-main);border-color:var(--border-bright)}
+.tbtn.export{background:var(--accent-dim);border-color:rgba(229,9,20,.4);color:var(--accent)}
+.tbtn.export:hover{background:rgba(229,9,20,.22);border-color:var(--accent)}
+.tray-scan-row{display:flex;align-items:center;gap:8px;padding:2px 0}
+.tsr-label{font-size:.62rem;font-family:'JetBrains Mono',monospace;color:var(--text-dim);flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tsr-ok{font-size:.62rem;font-family:'JetBrains Mono',monospace;color:#34d399;font-weight:700}
+.tsr-dead{font-size:.62rem;font-family:'JetBrains Mono',monospace;color:var(--danger);font-weight:700}
+
+/* ── CHANNEL GRID — thumbnail tiles ── */
+.ch-list{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px;display:flex;flex-direction:column;gap:6px}
+.ch-list::-webkit-scrollbar{width:7px;background:var(--bg-deep)}
+.ch-list::-webkit-scrollbar-track{background:var(--bg-deep);border-radius:4px;margin:6px}
+.ch-list::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:4px;border:2px solid var(--bg-deep)}
+.ch-list::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* Each row is logo-only — no star, no text, logo fills the row width */
+.ch-card{background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:8px;transition:border-color .15s,background .15s;position:relative;overflow:hidden;user-select:none;flex-shrink:0;touch-action:manipulation}
+.ch-card:hover{background:var(--bg-hover);border-color:var(--border-bright)}
+.ch-card.active-stream{border-color:var(--accent);background:var(--accent-dim);box-shadow:inset 0 0 0 1px var(--accent)}
+.ch-card.reordering{z-index:20;box-shadow:0 10px 28px rgba(0,0,0,.55);border-color:var(--accent);opacity:.96;cursor:grabbing;transition:none}
+
+/* Logo — full row width, fixed height so it fits landscape-banner logos properly */
+.ch-thumb{width:100%;height:52px;background:var(--bg-deep);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;border-radius:8px;flex-shrink:0}
+.ch-thumb img{width:100%;height:100%;object-fit:contain;padding:6%;background:var(--bg-deep)}
+.ch-thumb .ch-logo-fallback{font-size:1.5rem;line-height:1;color:var(--text-dim)}
+
+/* Live dot — small badge on the logo's corner */
+.ch-live-dot{position:absolute;bottom:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 6px rgba(52,211,153,.8);border:2px solid var(--bg-elevated)}
+.ch-card.st-live .ch-live-dot{display:block}
+
+.ch-card.fav-card{border-color:rgba(232,121,249,.3)}
+
+/* Compatibility shims for markup this build no longer generates */
+.drag-handle,.ch-status-dot,.ch-right,.ch-body,.ch-meta,.ch-live-pill,.ch-logo{display:none}
+
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:50px 20px;text-align:center;color:var(--text-dim);grid-column:1/-1}
+.empty-icon{font-size:2.4rem;margin-bottom:4px}
+.empty-title{font-size:.88rem;font-weight:600;color:var(--text-muted)}
+.empty-sub{font-size:.72rem;line-height:1.5}
+
+/* Scanning placeholder spans full grid */
+.scanning-placeholder{grid-column:1/-1}
+
+/* ── M3U MODAL ── */
+#m3u-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:300;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+#m3u-overlay.open{display:flex}
+.m3u-box{background:var(--bg-elevated);border:1px solid var(--border-bright);border-radius:14px;width:480px;max-width:94vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.7),0 0 40px rgba(229,9,20,.07);overflow:hidden}
+.m3u-hd{padding:16px 18px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.m3u-hd-title{font-size:.92rem;font-weight:700}
+.m3u-close{background:transparent;border:none;color:var(--text-dim);font-size:1rem;cursor:pointer;padding:2px 7px;border-radius:4px;transition:all .15s;line-height:1}
+.m3u-close:hover{color:var(--text-main);background:var(--bg-hover)}
+.m3u-body{padding:14px 18px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:14px}
+.m3u-sec-lbl{font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);font-family:'JetBrains Mono',monospace;margin-bottom:4px}
+.m3u-input-row{display:flex;gap:7px}
+.m3u-url-inp{flex:1;background:var(--bg-deep);border:1px solid var(--border-bright);border-radius:7px;padding:9px 12px;font-size:.78rem;color:var(--text-main);font-family:'JetBrains Mono',monospace;outline:none;transition:border-color .15s}
+.m3u-url-inp::placeholder{color:var(--text-dim);font-family:'Inter',sans-serif}
+.m3u-url-inp:focus{border-color:var(--accent);background:var(--bg-card)}
+.m3u-go{background:var(--accent);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-size:.76rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s}
+.m3u-go:hover{background:#34d399}
+.m3u-go:disabled{opacity:.5;cursor:not-allowed}
+.m3u-divider{display:flex;align-items:center;gap:10px;color:var(--text-dim);font-size:.62rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-family:'JetBrains Mono',monospace}
+.m3u-divider::before,.m3u-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.m3u-grp-lbl{font-size:.58rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim);font-family:'JetBrains Mono',monospace;padding:3px 0 2px;border-bottom:1px solid var(--border);margin-bottom:2px}
+.m3u-card{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--bg-deep);border:1px solid var(--border);border-radius:7px;cursor:pointer;transition:all .15s}
+.m3u-card:hover{background:var(--bg-hover);border-color:var(--border-bright)}
+.m3u-card:hover .m3u-card-load{opacity:1}
+.m3u-card-ico{font-size:1rem;flex-shrink:0;width:26px;text-align:center}
+.m3u-card-info{flex:1;overflow:hidden}
+.m3u-card-name{font-size:.77rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m3u-card-region{font-size:.59rem;color:var(--text-dim);font-family:'JetBrains Mono',monospace;margin-top:1px}
+.m3u-card-load{font-size:.65rem;font-weight:700;color:var(--accent);background:var(--accent-dim);border:1px solid rgba(229,9,20,.3);padding:2px 7px;border-radius:4px;opacity:0;transition:opacity .15s;white-space:nowrap;flex-shrink:0}
+
+/* ── XTREAM CODES LOGIN ── */
+.xtream-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.xtream-note{font-size:.62rem;color:var(--text-dim);line-height:1.5}
+
+/* ── PLAYER CONTROLS OVERLAY ── */
+#player-controls{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:8px;opacity:1;transition:opacity .3s;pointer-events:all}
+#player-controls.controls-hidden{opacity:0;pointer-events:none}
+.pctrl-btn{background:rgba(20,20,20,.88);border:1px solid var(--border-bright);color:var(--text-main);padding:7px 14px;border-radius:20px;font-size:.75rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .15s;backdrop-filter:blur(8px);white-space:nowrap}
+.pctrl-btn:hover{background:rgba(229,9,20,.2);border-color:var(--accent);color:var(--accent)}
+.pctrl-btn:disabled{opacity:.3;cursor:not-allowed}
+.pctrl-btn.danger:hover{background:rgba(255,107,53,.15);border-color:var(--danger);color:var(--danger)}
+#autoplay-badge{position:absolute;top:14px;left:14px;z-index:50;background:rgba(20,20,20,.92);border:1px solid var(--accent);color:var(--accent);padding:4px 10px;border-radius:6px;font-size:.65rem;font-weight:700;font-family:'JetBrains Mono',monospace;display:none;letter-spacing:.06em;backdrop-filter:blur(8px)}
+
+/* ── AI FEATURES ── */
+/* Settings / API key modal */
+#ai-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:400;display:none;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
+#ai-modal-overlay.open{display:flex}
+.ai-modal{background:var(--bg-elevated);border:1px solid var(--border-bright);border-radius:14px;width:460px;max-width:94vw;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.7),0 0 40px rgba(229,9,20,.08)}
+.ai-modal-hd{padding:18px 20px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.ai-modal-title{font-size:.95rem;font-weight:800;display:flex;align-items:center;gap:8px}
+.ai-modal-title .ai-spark{font-size:1.2rem}
+.ai-close{background:transparent;border:none;color:var(--text-dim);font-size:1rem;cursor:pointer;padding:2px 7px;border-radius:4px;transition:all .15s;line-height:1}
+.ai-close:hover{color:var(--text-main);background:var(--bg-hover)}
+.ai-modal-body{padding:20px}
+.ai-field-label{font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);font-family:'JetBrains Mono',monospace;margin-bottom:7px;display:block}
+.ai-key-row{display:flex;gap:8px;margin-bottom:14px}
+.ai-key-inp{flex:1;background:var(--bg-deep);border:1px solid var(--border-bright);border-radius:7px;padding:10px 13px;font-size:.8rem;color:var(--text-main);font-family:'JetBrains Mono',monospace;outline:none;transition:border-color .15s;letter-spacing:.04em}
+.ai-key-inp:focus{border-color:var(--accent)}
+.ai-key-inp::placeholder{color:var(--text-dim);letter-spacing:0;font-family:'Inter',sans-serif}
+.ai-save-btn{background:var(--accent);color:#fff;border:none;border-radius:7px;padding:10px 18px;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s}
+.ai-save-btn:hover{background:#34d399}
+.ai-status-row{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--bg-deep);border-radius:8px;border:1px solid var(--border);margin-bottom:16px}
+.ai-status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ai-status-dot.none{background:var(--text-dim)}
+.ai-status-dot.scanning{background:var(--warn);animation:pulse-dot .7s ease-in-out infinite}
+.ai-status-dot.ok{background:#34d399;box-shadow:0 0 6px rgba(52,211,153,.7)}
+.ai-status-dot.err{background:var(--danger)}
+.ai-status-text{font-size:.72rem;color:var(--text-muted);font-family:'JetBrains Mono',monospace}
+.ai-note{font-size:.68rem;color:var(--text-dim);line-height:1.6;padding:10px 12px;background:rgba(229,9,20,.05);border:1px solid rgba(229,9,20,.12);border-radius:7px}
+.ai-note strong{color:var(--text-muted)}
+
+/* AI search bar upgrade */
+.ai-search-row{display:flex;gap:6px;align-items:center}
+.ai-search-inp{flex:1;background:var(--bg-deep);border:1px solid var(--border);border-radius:8px;padding:9px 12px 9px 34px;font-size:.82rem;color:var(--text-main);outline:none;font-family:'Inter',sans-serif;transition:border-color .15s}
+.ai-search-inp:focus{border-color:var(--accent);background:var(--bg-elevated)}
+.ai-search-inp::placeholder{color:var(--text-dim)}
+.ai-search-inp.ai-active{border-color:rgba(139,92,246,.6);background:rgba(139,92,246,.06)}
+.ai-btn{background:rgba(139,92,246,.15);border:1px solid rgba(139,92,246,.4);color:#c4b5fd;border-radius:7px;padding:8px 10px;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s;display:flex;align-items:center;gap:4px}
+.ai-btn:hover{background:rgba(139,92,246,.28);border-color:#a78bfa;color:#ede9fe}
+.ai-btn:disabled{opacity:.4;cursor:not-allowed}
+.ai-btn.working{animation:ai-pulse 1s ease-in-out infinite}
+@keyframes ai-pulse{0%,100%{opacity:1}50%{opacity:.55}}
+
+/* AI categorise button in tray */
+.tbtn.ai-cat-btn{background:rgba(139,92,246,.12);border-color:rgba(139,92,246,.35);color:#c4b5fd}
+.tbtn.ai-cat-btn:hover{background:rgba(139,92,246,.25);border-color:#a78bfa;color:#ede9fe}
+.tbtn.ai-cat-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* EPG now-playing toggle button in tray */
+.tbtn.epg-btn{background:var(--gold-dim);border-color:rgba(245,166,35,.35);color:var(--gold)}
+.tbtn.epg-btn:hover{background:rgba(245,166,35,.22);border-color:var(--gold)}
+.tbtn.epg-btn.on{background:var(--gold);color:#1a0f00;border-color:var(--gold)}
+.tbtn.epg-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* AI result badge on tiles */
+.ch-card.ai-match .ch-thumb{outline:2px solid #a78bfa;outline-offset:-2px}
+.ai-result-bar{background:rgba(139,92,246,.18);border-top:1px solid rgba(139,92,246,.3);padding:3px 6px;font-size:.6rem;color:#c4b5fd;font-family:'JetBrains Mono',monospace;text-align:center;font-weight:600;letter-spacing:.04em}
+
+/* AI key button in tray header */
+.ai-key-badge{font-size:.62rem;font-weight:700;padding:3px 8px;border-radius:5px;border:none;cursor:pointer;transition:all .15s;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.ai-key-badge.no-key{background:rgba(255,107,53,.15);color:var(--danger);border:1px solid rgba(255,107,53,.3)}
+.ai-key-badge.has-key{background:rgba(139,92,246,.15);color:#c4b5fd;border:1px solid rgba(139,92,246,.3)}
+.ai-key-badge:hover{opacity:.8}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(60px);background:var(--bg-elevated);border:1px solid var(--border-bright);color:var(--text-main);padding:9px 18px;border-radius:8px;font-size:.76rem;font-weight:500;z-index:1000;transition:transform .3s,opacity .3s;opacity:0;white-space:nowrap;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+#toast.success{border-color:var(--accent)}
+#toast.error{border-color:var(--danger)}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TRANSPARENT BUTTONS ─────────────────────────────────────────────
+   Every button (and the channel tiles) has no fill, in every state; the
+   border and text colour still show hover / active / disabled. ───────── */
+button, .tbtn, .discover-btn, .pctrl-btn, .top-tab-btn, .cat-btn, .m3u-go, .ai-save-btn,
+.ai-btn, .ai-key-badge, #ts-toggle, .npb-theater-btn, .m3u-close, .ai-close,
+.ch-card, .ts-row {
+  background: transparent !important;
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+button:hover, .tbtn:hover, .discover-btn:hover, .pctrl-btn:hover, .top-tab-btn:hover, .cat-btn:hover,
+.m3u-go:hover, .ai-save-btn:hover, .ai-btn:hover, .ai-key-badge:hover, .npb-theater-btn:hover,
+.ch-card:hover, .ts-row:hover { background: transparent !important; border-color: var(--accent) }
+.discover-btn { border: 1px solid var(--accent); color: var(--accent) }
+.m3u-go, .ai-save-btn { border: 1px solid var(--accent); color: var(--accent) }
+.tbtn.epg-btn.on { color: var(--gold); border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold) }
+.npb-theater-btn.on { color: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.ch-card.active-stream, .ts-row.active { border-color: var(--accent) }
+/* buttons sit over live video now, so keep their labels readable */
+.pctrl-btn, #ts-toggle, .npb-theater-btn { text-shadow: 0 1px 4px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.9) }
+
+#switch-badge{position:absolute;top:14px;left:14px;z-index:50;display:none;color:var(--text-muted);padding:4px 10px;border:1px solid var(--border-bright);border-radius:6px;font-size:.65rem;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.95);pointer-events:none}
+</style>
+</head>
+<body>
+
+<!-- ── SIDEBAR ── -->
+<div id="sidebar">
+  <div class="brand">
+    <div class="brand-eye">Live Streaming</div>
+    <div class="brand-name"><div class="brand-dot"></div>IPTV PRO</div>
+    <div class="brand-sub">Global Channel Deck</div>
+  </div>
+
+  <!-- Top-level tab bar: Main (browse) / Options (search, AI, import, export) -->
+  <div class="top-tab-bar">
+    <button class="top-tab-btn active-tab" id="tab-main" onclick="switchTopTab('main')" title="Categories and channel list">
+      <span class="tt-icon">🏠</span><span class="tt-label">Main</span>
+    </button>
+    <button class="top-tab-btn" id="tab-options" onclick="switchTopTab('options')" title="Search, AI tools, import/export, EPG">
+      <span class="tt-icon">⚙️</span><span class="tt-label">Options</span>
+    </button>
+  </div>
+
+  <!-- Categories — name + category list only, per the simplified Main tab -->
+  <div id="sidebar-categories" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+    <div class="cat-label">Categories</div>
+    <ul class="cat-list" id="cat-list"></ul>
+  </div>
+</div>
+
+<!-- ── MAIN WORKSPACE ── -->
+<div id="main-workspace">
+  <!-- quality hud -->
+  <div class="qhud" id="qhud">
+    <span class="qhud-label">Quality</span>
+    <select id="qselect" onchange="switchQuality(this.value)">
+      <option value="-1">Auto</option>
+    </select>
+  </div>
+
+  <!-- placeholder -->
+  <div class="placeholder" id="placeholder">
+    <div class="ph-icon">📡</div>
+    <div class="ph-title">No stream selected</div>
+    <div class="ph-sub">Pick a channel from the right panel</div>
+  </div>
+
+  <video id="vid" controls autoplay playsinline></video>
+
+  <!-- player nav controls -->
+  <div id="player-controls">
+    <button class="pctrl-btn" id="btn-prev" onclick="playAdjacentChannel(-1)" title="Previous channel">◀ Prev</button>
+    <button class="pctrl-btn danger" id="btn-fav-current" onclick="toggleFavCurrentChannel()" title="Add to favourites">☆ Fav</button>
+    <button class="pctrl-btn" id="btn-next" onclick="playAdjacentChannel(1)" title="Next channel">Next ▶</button>
+    <button class="pctrl-btn" id="btn-fullscreen" onclick="toggleTheaterMode()" title="Fullscreen">⛶</button>
+  </div>
+
+  <!-- autoplay indicator -->
+  <div id="autoplay-badge">⚡ AUTO</div>
+  <div id="switch-badge">⏳ Loading channel…</div>
+
+  <!-- theater mode channel switcher overlay -->
+  <div id="theater-switcher">
+    <div class="ts-head">Switch Channel</div>
+    <div class="ts-list" id="ts-list"></div>
+  </div>
+  <button id="ts-toggle" onclick="toggleTheaterSwitcher()" title="Show channel list">‹</button>
+
+  <!-- now playing -->
+  <div class="npb" id="npb">
+    <span class="npb-live">LIVE</span>
+    <span class="npb-title" id="npb-title">—</span>
+    <span class="npb-cat" id="npb-cat">—</span>
+    <button class="npb-theater-btn" id="npb-theater-btn" onclick="toggleTheaterMode()" title="Fullscreen video with a channel-switcher overlay">⛶ Theater</button>
+  </div>
+</div>
+
+<!-- ── RIGHT TRAY ── -->
+<div id="tray">
+  <div class="tray-head" id="tray-head">
+    <div class="tray-title-row">
+      <span class="tray-title" id="tray-title">Bangladesh 🇧🇩</span>
+      <span class="tray-badge" id="tray-badge">0</span>
+    </div>
+  </div>
+  <div class="ch-list" id="ch-list"></div>
+
+  <!-- Options tab — search, AI tools, import/export, EPG, scan status -->
+  <div id="options-panel">
+    <div class="cat-label" style="padding:0 0 2px">Search</div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <div class="search-wrap" style="flex:1;position:relative">
+        <span class="ico">🔍</span>
+        <input type="text" id="search" class="ai-search-inp" placeholder="Search channels…" oninput="onSearch(this.value)" onkeydown="if(event.key==='Enter')aiSmartSearch()">
+      </div>
+      <button class="ai-key-badge no-key" id="ai-key-badge" onclick="openAiModal()" title="Set Claude API key">🤖 AI</button>
+    </div>
+    <!-- AI smart search row — shown when key set -->
+    <div id="ai-search-row" style="display:none;gap:6px;align-items:center">
+      <div style="position:relative;flex:1">
+        <input type="text" id="ai-search-inp" class="ai-search-inp ai-active"
+          placeholder="✦ Ask AI: 'cricket HD', 'arabic news'…"
+          onkeydown="if(event.key==='Enter')aiSmartSearch()">
+      </div>
+      <button class="ai-btn" id="ai-search-btn" onclick="aiSmartSearch()">✦ Ask</button>
+    </div>
+
+    <div class="cat-label" style="padding:0 0 2px">Auto-Discovery</div>
+    <button class="discover-btn" id="discover-btn" onclick="discoverChannels(false)" title="Re-scan all curated sources at once for live channels">🔍 Discover Channels</button>
+
+    <div class="cat-label" style="padding:8px 0 2px">Playlist Tools</div>
+    <div class="tray-btns">
+      <button class="tbtn" onclick="openM3uModal()">📁 Fetch M3U</button>
+      <button class="tbtn ai-cat-btn" id="ai-cat-btn" onclick="aiAutoCategorise()" title="Set a Claude API key above first (🤖 AI button) — this button turns on automatically once one is saved" disabled>✦ AI Categorise</button>
+      <button class="tbtn epg-btn" id="epg-btn" onclick="toggleEpg()" title="Fetch a TV guide and show what's airing now under each tile">📅 EPG Guide</button>
+      <button class="tbtn export" onclick="exportM3u()">↓ Export Active</button>
+    </div>
+
+    <div class="cat-label" style="padding:8px 0 2px">Scan Status</div>
+    <div class="scan-strip" style="position:relative;flex-shrink:0;border-radius:8px">
+      <div class="ss-dot idle" id="ss-dot"></div>
+      <div class="ss-text" id="ss-text">Waiting for playlist…</div>
+      <div class="ss-counts" id="ss-counts"></div>
+      <div class="ss-bar" id="ss-bar" style="width:0%"></div>
+    </div>
+    <div class="tray-scan-row" id="tray-scan-row">
+      <span class="tsr-label" id="tsr-label">Loading…</span>
+      <span class="tsr-ok" id="tsr-ok" style="display:none"></span>
+      <span class="tsr-dead" id="tsr-dead" style="display:none"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ── M3U MODAL ── -->
+<div id="m3u-overlay">
+  <div class="m3u-box">
+    <div class="m3u-hd">
+      <span class="m3u-hd-title">📁 Load M3U Playlist</span>
+      <button class="m3u-close" onclick="closeM3uModal()">✕</button>
+    </div>
+    <div class="m3u-body">
+      <div>
+        <div class="m3u-sec-lbl">Paste M3U / M3U8 URL</div>
+        <div class="m3u-input-row">
+          <input type="text" id="m3u-inp" class="m3u-url-inp" placeholder="https://example.com/playlist.m3u8" onkeydown="if(event.key==='Enter')doLoadUrl()">
+          <button class="m3u-go" id="m3u-go-btn" onclick="doLoadUrl()">Load</button>
+        </div>
+      </div>
+
+      <div class="m3u-divider">or connect Xtream Codes</div>
+      <div>
+        <div class="m3u-input-row" style="margin-bottom:7px">
+          <input type="text" id="xt-server" class="m3u-url-inp" placeholder="Server URL — http://host:port">
+        </div>
+        <div class="xtream-row" style="margin-bottom:7px">
+          <input type="text" id="xt-user" class="m3u-url-inp" placeholder="Username" autocomplete="off">
+          <input type="password" id="xt-pass" class="m3u-url-inp" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')doXtreamLogin()">
+        </div>
+        <div class="m3u-input-row" style="margin-bottom:7px">
+          <button class="m3u-go" id="xt-go-btn" onclick="doXtreamLogin()" style="flex:1">Connect &amp; Load Channels</button>
+        </div>
+        <div class="xtream-note">Builds the standard <code>get.php</code> playlist request from your panel's server, username and password. Credentials are only used to construct that URL — they're not saved anywhere.</div>
+      </div>
+      <div class="m3u-divider">or choose from library</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="m3u-grp-lbl">🌐 Global Master Lists</div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/index.m3u','Ultimate Global Master List')"><div class="m3u-card-ico">🌍</div><div class="m3u-card-info"><div class="m3u-card-name">Ultimate Global Master List</div><div class="m3u-card-region">Worldwide · All Countries</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/index.nsfw.m3u','Global Safe Content')"><div class="m3u-card-ico">🛡️</div><div class="m3u-card-info"><div class="m3u-card-name">Global Safe Content</div><div class="m3u-card-region">Worldwide · NSFW Filtered</div></div><span class="m3u-card-load">Load →</span></div>
+
+        <div class="m3u-grp-lbl">🎬 By Genre</div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/categories/sports.m3u','Live Sports')"><div class="m3u-card-ico">🏅</div><div class="m3u-card-info"><div class="m3u-card-name">Live Sports</div><div class="m3u-card-region">Genre · Sports</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/categories/news.m3u','Live News')"><div class="m3u-card-ico">📰</div><div class="m3u-card-info"><div class="m3u-card-name">Live News</div><div class="m3u-card-region">Genre · News</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/categories/movies.m3u','Movies')"><div class="m3u-card-ico">🎥</div><div class="m3u-card-info"><div class="m3u-card-name">Movies &amp; Cinema</div><div class="m3u-card-region">Genre · Movies</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/categories/entertainment.m3u','Entertainment')"><div class="m3u-card-ico">🎭</div><div class="m3u-card-info"><div class="m3u-card-name">Entertainment &amp; Series</div><div class="m3u-card-region">Genre · Entertainment</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/categories/documentary.m3u','Documentary')"><div class="m3u-card-ico">🌍</div><div class="m3u-card-info"><div class="m3u-card-name">Documentary &amp; Science</div><div class="m3u-card-region">Genre · Documentary</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/categories/music.m3u','Music')"><div class="m3u-card-ico">🎵</div><div class="m3u-card-info"><div class="m3u-card-name">Music Channels</div><div class="m3u-card-region">Genre · Music</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/categories/kids.m3u','Kids')"><div class="m3u-card-ico">🧸</div><div class="m3u-card-info"><div class="m3u-card-name">Animation &amp; Kids</div><div class="m3u-card-region">Genre · Kids</div></div><span class="m3u-card-load">Load →</span></div>
+
+        <div class="m3u-grp-lbl">🌏 South Asia &amp; APAC</div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/bd.m3u','Bangladesh')"><div class="m3u-card-ico">🇧🇩</div><div class="m3u-card-info"><div class="m3u-card-name">Bangladesh</div><div class="m3u-card-region">BD · Local Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/in.m3u','India')"><div class="m3u-card-ico">🇮🇳</div><div class="m3u-card-info"><div class="m3u-card-name">India</div><div class="m3u-card-region">IN · National Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/pk.m3u','Pakistan')"><div class="m3u-card-ico">🇵🇰</div><div class="m3u-card-info"><div class="m3u-card-name">Pakistan</div><div class="m3u-card-region">PK · Local Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/au.m3u','Australia')"><div class="m3u-card-ico">🇦🇺</div><div class="m3u-card-info"><div class="m3u-card-name">Australia</div><div class="m3u-card-region">AU · Local Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+
+        <div class="m3u-grp-lbl">🌎 North America &amp; UK</div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/us.m3u','United States')"><div class="m3u-card-ico">🇺🇸</div><div class="m3u-card-info"><div class="m3u-card-name">United States</div><div class="m3u-card-region">USA · Public Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/gb.m3u','United Kingdom')"><div class="m3u-card-ico">🇬🇧</div><div class="m3u-card-info"><div class="m3u-card-name">United Kingdom</div><div class="m3u-card-region">UK · Local Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/ca.m3u','Canada')"><div class="m3u-card-ico">🇨🇦</div><div class="m3u-card-info"><div class="m3u-card-name">Canada</div><div class="m3u-card-region">CA · Public Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+
+        <div class="m3u-grp-lbl">🌍 Europe &amp; Middle East</div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/de.m3u','Germany')"><div class="m3u-card-ico">🇩🇪</div><div class="m3u-card-info"><div class="m3u-card-name">Germany</div><div class="m3u-card-region">DE · Local Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/countries/fr.m3u','France')"><div class="m3u-card-ico">🇫🇷</div><div class="m3u-card-info"><div class="m3u-card-name">France</div><div class="m3u-card-region">FR · Local Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://iptv-org.github.io/iptv/languages/ara.m3u','Arabic Feeds')"><div class="m3u-card-ico">🇸🇦</div><div class="m3u-card-info"><div class="m3u-card-name">Saudi Arabia / UAE</div><div class="m3u-card-region">Arabic Language Feeds</div></div><span class="m3u-card-load">Load →</span></div>
+
+        <div class="m3u-grp-lbl">📺 OTT Platforms</div>
+        <div class="m3u-card" onclick="libLoad('https://i.mjh.nz/PlutoTV/all.m3u8','Pluto TV')"><div class="m3u-card-ico">🔵</div><div class="m3u-card-info"><div class="m3u-card-name">Pluto TV Global</div><div class="m3u-card-region">Connected TV · Free AVOD</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://apsattv.com/ssungusa.m3u','Samsung TV Plus')"><div class="m3u-card-ico">📺</div><div class="m3u-card-info"><div class="m3u-card-name">Samsung TV Plus</div><div class="m3u-card-region">US Aggregation</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://www.apsattv.com/rok.m3u','Roku Channel')"><div class="m3u-card-ico">🟣</div><div class="m3u-card-info"><div class="m3u-card-name">The Roku Channel</div><div class="m3u-card-region">Connected TV · Free</div></div><span class="m3u-card-load">Load →</span></div>
+        <div class="m3u-card" onclick="libLoad('https://www.apsattv.com/lg.m3u','LG Channels')"><div class="m3u-card-ico">🔴</div><div class="m3u-card-info"><div class="m3u-card-name">LG Channels</div><div class="m3u-card-region">Connected TV · LG Smart TV</div></div><span class="m3u-card-load">Load →</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ── AI KEY MODAL ── -->
+<div id="ai-modal-overlay">
+  <div class="ai-modal">
+    <div class="ai-modal-hd">
+      <span class="ai-modal-title"><span class="ai-spark">✦</span> AI & App Settings</span>
+      <button class="ai-close" onclick="closeAiModal()">✕</button>
+    </div>
+    <div class="ai-modal-body">
+      <div class="ai-status-row" id="ai-status-row">
+        <div class="ai-status-dot none" id="ai-status-dot"></div>
+        <span class="ai-status-text" id="ai-status-text">No API key saved</span>
+      </div>
+      <label class="ai-field-label">Anthropic API Key</label>
+      <div class="ai-key-row">
+        <input type="password" id="ai-key-inp" class="ai-key-inp" placeholder="sk-ant-api03-…" autocomplete="off">
+        <button class="ai-save-btn" onclick="saveAiKey()">Save</button>
+      </div>
+      <div class="ai-note">
+        <strong>🔒 Your key never leaves your device.</strong> Stored in localStorage, sent only to Anthropic's API.<br><br>
+        Get a key at <strong>console.anthropic.com</strong> → API Keys → Create Key.
+      </div>
+
+      <div style="height:12px"></div>
+      <label class="ai-field-label">CORS Proxy URL <span style="color:var(--text-dim);font-weight:400;text-transform:none">(needed when opening as a local file)</span></label>
+      <div class="ai-key-row" style="margin-bottom:8px">
+        <input type="text" id="ai-proxy-inp" class="ai-key-inp"
+          placeholder="Leave blank to use auto proxy (corsproxy.io)"
+          style="font-family:'Inter',sans-serif;letter-spacing:0;font-size:.76rem">
+        <button class="ai-save-btn" onclick="saveProxyUrlFromInput()">Set</button>
+      </div>
+      <div class="ai-note" style="margin-bottom:14px;font-size:.65rem">
+        <strong>If you get "Failed to fetch":</strong> The app auto-tries <strong>corsproxy.io</strong> as a fallback. If that also fails, the most reliable fix is to serve this file from a local web server:<br><br>
+        <span style="font-family:'JetBrains Mono',monospace;color:var(--accent)">python -m http.server 8080</span><br>
+        Then open <span style="font-family:'JetBrains Mono',monospace;color:var(--accent)">http://localhost:8080</span> in your browser.
+      </div>
+
+      <div style="height:12px"></div>
+      <label class="ai-field-label">EPG Guide URL <span style="color:var(--text-dim);font-weight:400;text-transform:none">(XMLTV, used by 📅 EPG Guide)</span></label>
+      <div class="ai-key-row" style="margin-bottom:8px">
+        <input type="text" id="epg-url-inp" class="ai-key-inp"
+          placeholder="https://epg.pw/xmltv/epg_US.xml"
+          style="font-family:'Inter',sans-serif;letter-spacing:0;font-size:.76rem">
+        <button class="ai-save-btn" onclick="saveEpgUrlFromInput()">Set</button>
+      </div>
+      <div class="ai-note" style="margin-bottom:14px;font-size:.65rem">
+        <strong>These guide files are large</strong> (100MB+ for a full country) and only fetched when you turn the guide on. Point this at the XMLTV file that actually covers your channels — the US file is just a working example. Channels need a <span style="font-family:'JetBrains Mono',monospace;color:var(--accent)">tvg-id</span> in their source playlist to match against the guide; not every playlist has one.
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <button onclick="clearAiKey()" style="background:transparent;border:1px solid rgba(255,107,53,.3);color:var(--danger);padding:7px 14px;border-radius:6px;font-size:.72rem;font-weight:600;cursor:pointer">🗑 Remove Key</button>
+        <button onclick="testAiKey()" style="background:var(--bg-deep);border:1px solid var(--border-bright);color:var(--text-muted);padding:7px 14px;border-radius:6px;font-size:.72rem;font-weight:600;cursor:pointer">⚡ Test Connection</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+const BD_URL = 'https://iptv-org.github.io/iptv/countries/bd.m3u';
+const SCAN_CONCURRENCY = 4;   // parallel HLS probe workers (keep low — each uses a real HLS instance)
+const SCAN_TIMEOUT_MS  = 8000; // ms per probe before marking dead
+
+// Auto-discovery: rather than relying on one playlist (which can have a high
+// dead-link rate on its own), pull from every curated source in the Fetch M3U
+// library at once and keep only what actually confirms live. Safe to include
+// everything now that scanning is incremental (each source starts getting
+// checked the moment it arrives, nothing blocks on the others) — channels
+// stream in continuously rather than making the user wait on a slow one.
+// Uses the NSFW-filtered global list rather than the raw index, since this
+// runs automatically with no manual review of what's in it.
+const DISCOVERY_SOURCES = [
+  { tag: 'bd',      name: 'Bangladesh',          url: BD_URL },
+  { tag: 'in',      name: 'India',               url: 'https://iptv-org.github.io/iptv/countries/in.m3u' },
+  { tag: 'pk',      name: 'Pakistan',             url: 'https://iptv-org.github.io/iptv/countries/pk.m3u' },
+  { tag: 'spo',     name: 'Sports',               url: 'https://iptv-org.github.io/iptv/categories/sports.m3u' },
+  { tag: 'news',    name: 'News',                 url: 'https://iptv-org.github.io/iptv/categories/news.m3u' },
+  { tag: 'mov',     name: 'Movies',               url: 'https://iptv-org.github.io/iptv/categories/movies.m3u' },
+  { tag: 'ent',     name: 'Entertainment',        url: 'https://iptv-org.github.io/iptv/categories/entertainment.m3u' },
+  { tag: 'doc',     name: 'Documentary',          url: 'https://iptv-org.github.io/iptv/categories/documentary.m3u' },
+  { tag: 'mus',     name: 'Music',                url: 'https://iptv-org.github.io/iptv/categories/music.m3u' },
+  { tag: 'kid',     name: 'Kids',                 url: 'https://iptv-org.github.io/iptv/categories/kids.m3u' },
+  { tag: 'au',      name: 'Australia',            url: 'https://iptv-org.github.io/iptv/countries/au.m3u' },
+  { tag: 'us',      name: 'United States',        url: 'https://iptv-org.github.io/iptv/countries/us.m3u' },
+  { tag: 'gb',      name: 'United Kingdom',       url: 'https://iptv-org.github.io/iptv/countries/gb.m3u' },
+  { tag: 'ca',      name: 'Canada',               url: 'https://iptv-org.github.io/iptv/countries/ca.m3u' },
+  { tag: 'de',      name: 'Germany',              url: 'https://iptv-org.github.io/iptv/countries/de.m3u' },
+  { tag: 'fr',      name: 'France',               url: 'https://iptv-org.github.io/iptv/countries/fr.m3u' },
+  { tag: 'ara',     name: 'Arabic',                url: 'https://iptv-org.github.io/iptv/languages/ara.m3u' },
+  { tag: 'global',  name: 'Global Safe Content',  url: 'https://iptv-org.github.io/iptv/index.nsfw.m3u' },
+  { tag: 'pluto',   name: 'Pluto TV',             url: 'https://i.mjh.nz/PlutoTV/all.m3u8' },
+  { tag: 'samsung', name: 'Samsung TV Plus',      url: 'https://apsattv.com/ssungusa.m3u' },
+  { tag: 'roku',    name: 'Roku Channel',         url: 'https://www.apsattv.com/rok.m3u' },
+  { tag: 'lg',      name: 'LG Channels',          url: 'https://www.apsattv.com/lg.m3u' },
+];
+const DISCOVERY_TAGS = new Set(DISCOVERY_SOURCES.map(s => s.tag));
+
+// Each channel: { name, category, logoUrl, url, status: 'pending'|'checking'|'live'|'dead' }
+let channels = [];
+let activeCategory = '';
+let searchQuery = '';
+let currentUrl = null;
+let scanAbortFlag = false;
+let scanRunning = false;
+let hlsInst = null;
+
+const CAT_ICONS = {
+  'Sports':'🏅','News':'📰','Movies':'🎬',
+  'Kids':'🧸','Music':'🎵','General':'📺','Imported Deck':'📡'
+};
+const catIcon = c => CAT_ICONS[c] || '📺';
+
+let activeSidebarTab = 'cats'; // 'cats' | 'favs' — which channel set is shown
+let activeTopTab = 'main'; // 'main' | 'options' — which screen is shown
+
+// ── EPG state (opt-in — see EPG ENGINE section) ──
+let epgEnabled = false;
+let epgLoading = false;
+let epgNowMap = null; // Map: tvg-id -> programme title currently airing
+
+// ── Theater mode state ──
+let theaterActive = false;
+let theaterSwitcherOpen = false;
+
+// ── Auto-hide overlay controls: prev/fav/next/fullscreen, quality HUD, exit-theater ──
+let controlsHideTimer = null;
+const CONTROLS_HIDE_MS = 5000;
+function getAutoHideEls() {
+  return [
+    document.getElementById('player-controls'),
+    document.querySelector('.qhud'),
+    document.querySelector('.npb-theater-btn')
+  ].filter(Boolean);
+}
+function showPlayerControls() {
+  getAutoHideEls().forEach(el => el.classList.remove('controls-hidden'));
+  clearTimeout(controlsHideTimer);
+  controlsHideTimer = setTimeout(() => {
+    getAutoHideEls().forEach(el => el.classList.add('controls-hidden'));
+  }, CONTROLS_HIDE_MS);
+}
+
+// ════════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  // Init fav badge
+  refreshFavUI();
+  // Init AI key UI
+  updateAiKeyUI();
+
+  // Show the last scan instantly if we have one — no re-fetching or
+  // re-probing, stays exactly as it was until Discover Channels is tapped
+  const cached = loadChannelCache();
+  if (cached) {
+    channels = cached.channels.map(c => ({ ...c, status: 'live' }));
+    renderAll();
+    setScanStrip('done', channels.length + ' live / 0 dead', '');
+    setTsrLabel('Loaded from last scan');
+    showToast('📦 ' + channels.length + ' channels from your last scan (' + timeAgoLabel(cached.savedAt) + ')', 'success');
+  } else {
+    // First-ever visit — nothing cached yet, run full discovery
+    discoverChannels(false);
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+//  BACKGROUND SCAN — real HLS.js manifest probe
+//  no-cors fetch always resolves (opaque response) so is useless
+//  for dead-stream detection. We probe each URL by loading its
+//  manifest in a headless HLS.js instance:
+//    MANIFEST_PARSED  = stream genuinely alive
+//    ERROR (fatal)    = stream dead / unreachable
+// ════════════════════════════════════════════════════════════
+function probeStream(url) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { cleanup(); resolve(false); }, SCAN_TIMEOUT_MS);
+    const dummy = document.createElement('video');
+    dummy.muted = true;
+    let h = null;
+
+    function cleanup() {
+      clearTimeout(timer);
+      if (h) { try { h.stopLoad(); h.detachMedia(); h.destroy(); } catch(e){} h = null; }
+    }
+
+    if (Hls.isSupported()) {
+      h = new Hls({ maxBufferLength:1, maxMaxBufferLength:1, startLevel:0, debug:false });
+      h.on(Hls.Events.MANIFEST_PARSED, () => { cleanup(); resolve(true); });
+      h.on(Hls.Events.ERROR, (ev, d) => { if (d.fatal) { cleanup(); resolve(false); } });
+      h.loadSource(url);
+      h.attachMedia(dummy);
+    } else if (dummy.canPlayType('application/vnd.apple.mpegurl')) {
+      fetch(url, { method:'GET', cache:'no-store' })
+        .then(r => { clearTimeout(timer); resolve(r.ok); })
+        .catch(() => { clearTimeout(timer); resolve(false); });
+    } else {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}
+
+// Scans whatever is currently 'pending' in `channels`. Never resets anything
+// already resolved to 'live'/'dead' — that's what lets discoverChannels()
+// call this repeatedly as each source arrives, without re-checking channels
+// that already confirmed. If called while already running, it's a no-op:
+// the active workers pull from `channels` live, so anything appended while
+// they're running gets picked up on its own, no extra call needed.
+async function runScanQueue(opts) {
+  opts = opts || {};
+  if (scanRunning) return;
+  scanRunning = true;
+  scanAbortFlag = false;
+
+  renderCategories();
+  if (!document.querySelector('#ch-list .ch-card')) showScanningPlaceholder();
+  updateTrayBadge();
+  setScanStrip('scanning', 'Probing streams...', '');
+
+  const claimed = new Set();
+  async function checkChannel(ch) {
+    const ok = await probeStream(ch.url);
+    if (scanAbortFlag) return;
+    ch.status = ok ? 'live' : 'dead';
+    if (ok) injectLiveCard(ch);
+
+    const live = channels.filter(c => c.status === 'live').length;
+    const dead = channels.filter(c => c.status === 'dead').length;
+    const total = channels.length;
+    updateScanCounts(live, dead, '');
+    updateScanBar(total ? Math.round((live + dead) / total * 100) : 0, '');
+    updateCatCounts();
+    if (activeSidebarTab === 'cats') updateTrayBadge();
+    setScanStrip('scanning', 'Probing... ' + (live + dead) + '/' + total, '');
+    setTsrLabel('Checked: ' + ch.name);
+  }
+
+  async function worker() {
+    while (!scanAbortFlag) {
+      const next = channels.find(c => c.status === 'pending' && !claimed.has(c));
+      if (!next) break; // nothing pending right now — more may still arrive later
+      claimed.add(next);
+      await checkChannel(next);
+    }
+  }
+
+  const workers = [];
+  for (let i = 0; i < SCAN_CONCURRENCY; i++) workers.push(worker());
+  await Promise.all(workers);
+
+  scanRunning = false;
+  if (!scanAbortFlag) {
+    const live = channels.filter(c => c.status === 'live').length;
+    const dead = channels.filter(c => c.status === 'dead').length;
+    setScanStrip('done', live + ' live / ' + dead + ' dead', '');
+    setTsrLabel('Scan complete');
+    showScanCounts(live, dead);
+    const listEl = document.getElementById('ch-list');
+    if (listEl && listEl.querySelector('.scanning-placeholder')) showEmptyFinal();
+    if (!opts.silent) showToast('Confirmed ' + live + ' live channels', 'success');
+    saveChannelCache();
+  }
+}
+
+function abortScan() {
+  scanAbortFlag = true;
+  scanRunning = false;
+  setScanStrip('idle', 'Scan stopped');
+  setTsrLabel('Scan aborted');
+}
+
+// ── Last-scan cache — persists confirmed-live channels across page loads,
+// so re-opening the app shows results instantly instead of re-scanning from
+// scratch. Stays as-is until the user taps Discover Channels again. ──
+const CHANNEL_CACHE_KEY = 'iptv_pro_channel_cache_v1';
+function saveChannelCache() {
+  try {
+    const toSave = channels
+      .filter(c => c.status === 'live')
+      .map(c => ({ name: c.name, category: c.category, logoUrl: c.logoUrl, epgId: c.epgId, url: c.url, source: c.source }));
+    if (!toSave.length) return;
+    localStorage.setItem(CHANNEL_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), channels: toSave }));
+  } catch (e) { /* storage full or unavailable — caching is a nice-to-have, fail silently */ }
+}
+function loadChannelCache() {
+  try {
+    const raw = localStorage.getItem(CHANNEL_CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.channels) || !data.channels.length) return null;
+    return data;
+  } catch (e) { return null; }
+}
+function timeAgoLabel(ts) {
+  const mins = Math.round((Date.now() - ts) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  return Math.round(hrs / 24) + 'd ago';
+}
+
+// ════════════════════════════════════════════════════════════
+//  SCANNING PLACEHOLDER — shown while no live channels yet
+// ════════════════════════════════════════════════════════════
+function showScanningPlaceholder() {
+  const el = document.getElementById('ch-list');
+  el.innerHTML = `
+    <div class="scanning-placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 16px;text-align:center">
+      <div style="width:44px;height:44px;border-radius:50%;border:2px solid var(--border-bright);border-top-color:var(--accent);animation:spin 1s linear infinite"></div>
+      <div style="font-size:.82rem;font-weight:600;color:var(--text-muted)">Scanning channels...</div>
+      <div style="font-size:.68rem;color:var(--text-dim);font-family:'JetBrains Mono',monospace">Active channels will appear as<br>they are confirmed live</div>
+    </div>`;
+  document.getElementById('tray-badge').textContent = '0';
+}
+
+function showEmptyFinal() {
+  document.getElementById('ch-list').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">📭</div>
+      <div class="empty-title">No active channels found</div>
+      <div class="empty-sub">All streams offline in this category</div>
+    </div>`;
+}
+
+function injectLiveCard(ch) {
+  // Autoplay first confirmed channel
+  if (!firstChannelPlayed) tryAutoplayFirst(ch);
+
+  // Don't inject cards into the tray while the Favourites tab is shown
+  if (activeSidebarTab !== 'cats') return;
+  const listEl = document.getElementById('ch-list');
+  const q = searchQuery.trim().toLowerCase();
+  const belongs = q
+    ? (ch.name.toLowerCase().includes(q) || ch.category.toLowerCase().includes(q))
+    : mergeCategoryName(ch.category) === activeCategory;
+  if (!belongs) return;
+
+  const ph = listEl.querySelector('.scanning-placeholder');
+  if (ph) ph.remove();
+
+  const card = buildChannelCard(ch, currentUrl === ch.url, isFav(ch.url), false);
+  card.style.opacity = '0';
+  card.style.transform = 'scale(.88)';
+  card.style.transition = 'opacity .28s ease, transform .28s ease';
+
+  // Insert at the correct priority-sorted spot rather than always at the
+  // end, so regionally-relevant channels still land near the top even
+  // though they're arriving one at a time during a live scan.
+  const myScore = Number(card.dataset.priority) || 0;
+  const existing = [...listEl.querySelectorAll('.ch-card')];
+  const insertBeforeEl = existing.find(el => (Number(el.dataset.priority) || 0) < myScore);
+  if (insertBeforeEl) listEl.insertBefore(card, insertBeforeEl);
+  else listEl.appendChild(card);
+
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    card.style.opacity = '1';
+    card.style.transform = 'scale(1)';
+  }));
+}
+
+// ════════════════════════════════════════════════════════════
+//  RENDER — full rebuild (categories + channel list)
+// ════════════════════════════════════════════════════════════
+function renderAll() {
+  renderCategories();
+  renderChannels();
+  updateTrayBadge();
+}
+
+// Merge all raw categories into at most 6 buckets
+const CAT_MERGE_MAP = {
+  'Sports':      ['Sports','sport','football','soccer','cricket','tennis','basketball','baseball','hockey','rugby','golf','racing','motorsport','formula'],
+  'News':        ['News','news','current','bbc','cnn','al jazeera','dw','france 24','trt','nhk','bloomberg','fox news','msnbc','sky news','euronews'],
+  'Movies':      ['Movies','movie','film','cinema','drama','series','thriller','horror','comedy','action','documentary','documentary;news','docu'],
+  'Kids':        ['Kids','kid','child','cartoon','animation','anime','junior','junior','nickelodeon','disney','baby','toddler'],
+  'Music':       ['Music','music','mtv','vh1','beats','radio','audio','entertainment;music','music;religious'],
+  'General':     [] // catch-all
+};
+
+function mergeCategoryName(raw) {
+  if (!raw) return 'General';
+  const r = raw.toLowerCase();
+  for (const [bucket, keywords] of Object.entries(CAT_MERGE_MAP)) {
+    if (bucket === 'General') continue;
+    if (keywords.some(k => r.includes(k))) return bucket;
+  }
+  return 'General';
+}
+
+// ── Regional priority — surfaces what a Bangladesh cable lineup would
+// normally carry first, among whatever is actually confirmed live. Two
+// signals: which discovery source a channel came from (bd > in > rest),
+// plus name-matching against specific channels that are both regionally
+// relevant AND legitimately free (India's public broadcaster, not private
+// subscription networks — see chat for why those aren't included). ──
+// Order every channel list the same way, top to bottom:
+//   1 Bangladeshi  ->  2 Indian Bangla  ->  3 Indian Hindi  ->  4 English  ->  5 everything else
+// Inside each group, well-known channels come first (in the order listed
+// below); unlisted channels follow in their original order.
+const POPULAR_BD = ['jamuna','somoy','independent','channel i','ntv','rtv','atn bangla','atn news','ekattor','channel 24','dbc','news24','news 24','bangla vision','banglavision','gazi','maasranga','channel 9','desh tv','ekushey','btv','nagorik','deepto','boishakhi','mohona','my tv','asian tv','sa tv','t sports','bijoy','duronto','channel s','bangladesh'];
+const POPULAR_IN_BANGLA = ['zee bangla','star jalsha','colors bangla','sun bangla','jalsha movies','zee bangla cinema','abp ananda','24 ghanta','zee 24 ghanta','news18 bangla','republic bangla','tv9 bangla','kolkata tv','aakash aath','sangeet bangla','dd bangla','doordarshan bangla','mahuaa','enterr10 bangla','tara muzik','r plus','ruposhi bangla','channel 10'];
+const POPULAR_IN_HINDI = ['star plus','zee tv','sony entertainment','sony tv','colors','sab','star bharat','and tv','zee cinema','star gold','sony max','b4u','zee anmol','dangal','sony pal','star utsav','zee classic','aaj tak','ndtv india','india tv','abp news','republic bharat','zee news','news18 india','news nation','tv9 bharatvarsh','dd national','dd india','dd news','doordarshan','dd sports','star sports hindi','star sports','sony sports','sony six','9xm','mtv india'];
+const POPULAR_EN = ['bbc world news','bbc news','bbc','cnn','al jazeera','sky news','france 24','dw','euronews','bloomberg','cnbc','fox news','trt world','nhk world','cgtn','discovery','national geographic','nat geo','animal planet','hbo','cartoon network','nickelodeon','disney','red bull'];
+const OTHER_INDIAN_LANGS = ['tamil','telugu','malayalam','kannada','marathi','gujarati','punjabi','odia','oriya','assamese','bhojpuri','urdu','sun tv','vijay','asianet','etv','gemini','maa tv'];
+const EN_SOURCES = new Set(['gb','us','au','ca']);
+
+function normName(n) { return ' ' + String(n || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }
+function listRank(nm, list) {            // index of first matching popular name, or -1
+  for (let i = 0; i < list.length; i++) if (nm.includes(' ' + list[i] + ' ')) return i;
+  return -1;
+}
+function channelTier(ch) {               // -> { tier, rank }
+  const nm = normName(ch.name);
+  let r;
+  if ((r = listRank(nm, POPULAR_BD)) >= 0)        return { tier: 1, rank: r };
+  if ((r = listRank(nm, POPULAR_IN_BANGLA)) >= 0) return { tier: 2, rank: r };
+  if (ch.source === 'bd')                          return { tier: 1, rank: -1 };
+  if (/ (bangla|bengali|bangali) /.test(nm))       return { tier: 2, rank: -1 };
+  if (OTHER_INDIAN_LANGS.some(w => nm.includes(' ' + w + ' ')) ) return { tier: 5, rank: -1 };
+  if ((r = listRank(nm, POPULAR_IN_HINDI)) >= 0)  return { tier: 3, rank: r };
+  if (ch.source === 'in' || / hindi /.test(nm))    return { tier: 3, rank: -1 };
+  if ((r = listRank(nm, POPULAR_EN)) >= 0)        return { tier: 4, rank: r };
+  if (EN_SOURCES.has(ch.source) || / english /.test(nm)) return { tier: 4, rank: -1 };
+  return { tier: 5, rank: -1 };
+}
+// Higher score = nearer the top
+function regionalPriorityScore(ch) {
+  const { tier, rank } = channelTier(ch);
+  return (6 - tier) * 10000 + (rank >= 0 ? 5000 - rank : 0);
+}
+function sortByPriority(list) {          // stable, non-mutating
+  return list.map((c, i) => ({ c, i, s: regionalPriorityScore(c) }))
+             .sort((a, b) => b.s - a.s || a.i - b.i).map(x => x.c);
+}
+
+function renderCategories() {
+  const el = document.getElementById('cat-list');
+  if (!el) return;
+  el.innerHTML = '';
+
+  // Pinned Favourites entry — always first, doubles as the old Favs tab
+  const favs = loadFavs();
+  const favBtn = document.createElement('button');
+  favBtn.className = 'cat-btn' + (activeSidebarTab === 'favs' ? ' active' : '');
+  favBtn.id = 'fav-pin-btn';
+  favBtn.innerHTML = `<div class="cat-btn-top"><span class="cat-emoji" style="color:#f59e0b">★</span><span class="cat-btn-name">Favourites</span></div><span class="cat-live-count ${favs.length ? 'has-live' : ''}">${favs.length}</span>`;
+  favBtn.onclick = () => switchSidebarTab('favs');
+  el.appendChild(favBtn);
+
+  // Build merged bucket → channels map
+  const buckets = {};
+  channels.filter(c => c.status === 'live' || c.status === 'pending').forEach(ch => {
+    const b = mergeCategoryName(ch.category);
+    if (!buckets[b]) buckets[b] = [];
+    buckets[b].push(ch);
+  });
+
+  // Ordered buckets: Sports first, then rest alphabetically
+  const ORDER = ['Sports','News','Movies','Kids','Music','General'];
+  const orderedBuckets = ORDER.filter(b => buckets[b]);
+
+  // Set default activeCategory to first available bucket
+  if (!activeCategory || !orderedBuckets.includes(activeCategory)) {
+    activeCategory = orderedBuckets[0] || 'General';
+  }
+
+  orderedBuckets.forEach(cat => {
+    const allInBucket   = buckets[cat] || [];
+    const liveCount     = allInBucket.filter(c => c.status === 'live').length;
+    const isActive      = activeSidebarTab === 'cats' && activeCategory === cat;
+
+    const btn = document.createElement('button');
+    btn.className = ['cat-btn', isActive ? 'active' : ''].filter(Boolean).join(' ');
+    btn.dataset.cat = cat;
+
+    const countEl = `<span class="cat-live-count ${liveCount > 0 ? 'has-live' : ''}">${liveCount || allInBucket.length}</span>`;
+    btn.innerHTML = `<div class="cat-btn-top"><span class="cat-emoji">${catIcon(cat)}</span><span class="cat-btn-name">${cat}</span></div>${countEl}`;
+    btn.onclick = () => {
+      activeSidebarTab = 'cats';
+      activeCategory = cat;
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderChannels();
+      updateTrayBadge();
+    };
+    el.appendChild(btn);
+  });
+}
+
+function renderChannels() {
+  const el = document.getElementById('ch-list');
+  el.innerHTML = '';
+  document.getElementById('tray-title').textContent = activeCategory;
+
+  const q = searchQuery.trim().toLowerCase();
+  const liveInView = sortByPriority(channels.filter(c => {
+    if (c.status !== 'live') return false;
+    if (q) return c.name.toLowerCase().includes(q) || c.category.toLowerCase().includes(q);
+    return mergeCategoryName(c.category) === activeCategory;
+  }));
+
+  // If scan is still running and nothing live yet, show scanning placeholder
+  if (scanRunning && liveInView.length === 0) {
+    showScanningPlaceholder();
+    return;
+  }
+
+  if (liveInView.length === 0) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📭</div>
+      <div class="empty-title">No active channels</div>
+      <div class="empty-sub">${q ? 'Try a different search' : 'No live streams in this category'}</div>
+    </div>`;
+    document.getElementById('tray-badge').textContent = '0';
+    return;
+  }
+
+  document.getElementById('tray-badge').textContent = liveInView.length + ' live';
+
+  liveInView.forEach(ch => {
+    const card = buildChannelCard(ch, currentUrl === ch.url, isFav(ch.url), false);
+    el.appendChild(card);
+  });
+}
+
+function updateCatCounts() {
+  document.querySelectorAll('.cat-btn').forEach(btn => {
+    const cat = btn.dataset.cat;
+    if (!cat) return;
+    const liveCount = channels.filter(c => mergeCategoryName(c.category) === cat && c.status === 'live').length;
+    const total     = channels.filter(c => mergeCategoryName(c.category) === cat).length;
+    const countEl   = btn.querySelector('.cat-live-count');
+    if (countEl) {
+      countEl.textContent = liveCount > 0 ? liveCount : total;
+      countEl.className = 'cat-live-count' + (liveCount > 0 ? ' has-live' : '');
+    }
+  });
+}
+
+function updateTrayBadge() {
+  const q = searchQuery.trim().toLowerCase();
+  const liveInView = q
+    ? channels.filter(c => c.status === 'live' && (c.name.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)))
+    : channels.filter(c => c.status === 'live' && mergeCategoryName(c.category) === activeCategory);
+  const badge = document.getElementById('tray-badge');
+  badge.textContent = liveInView.length > 0 ? liveInView.length + ' live' : scanRunning ? 'scanning...' : '0';
+}
+
+// ════════════════════════════════════════════════════════════
+//  SCAN UI HELPERS
+// ════════════════════════════════════════════════════════════
+// Generic scan strip helpers (prefix = '' for the main BD/import strip)
+function setScanStrip(state, text, prefix) {
+  prefix = prefix || '';
+  const dot = document.getElementById(prefix + 'ss-dot');
+  if (dot) dot.className = 'ss-dot ' + state;
+  const txt = document.getElementById(prefix + 'ss-text');
+  if (txt) txt.textContent = text;
+}
+function updateScanBar(pct, prefix) {
+  prefix = prefix || '';
+  const bar = document.getElementById(prefix + 'ss-bar');
+  if (bar) bar.style.width = pct + '%';
+}
+function updateScanCounts(ok, dead, prefix) {
+  prefix = prefix || '';
+  const el = document.getElementById(prefix + 'ss-counts');
+  if (el) el.innerHTML = '<span class="ok">+' + ok + '</span> <span class="dead">-' + dead + '</span>';
+}
+function showScanCounts(ok, dead) {
+  const o = document.getElementById('tsr-ok');
+  const d = document.getElementById('tsr-dead');
+  if (o) { o.textContent = '✓ ' + ok; o.style.display = 'inline'; }
+  if (d) { d.textContent = '✗ ' + dead; d.style.display = 'inline'; }
+}
+function setTsrLabel(txt) {
+  const el = document.getElementById('tsr-label');
+  if (el) el.textContent = txt;
+}
+
+// ════════════════════════════════════════════════════════════
+//  SIDEBAR TAB SWITCHER
+// ════════════════════════════════════════════════════════════
+function switchSidebarTab(tab) {
+  activeSidebarTab = tab;
+
+  if (tab === 'cats') {
+    if (!scanRunning && channels.length > 0 && channels.every(c => c.status === 'pending')) {
+      runScanQueue();
+    }
+    renderAll(); // renderCategories() + renderChannels() + updateTrayBadge()
+  } else if (tab === 'favs') {
+    renderCategories(); // refreshes the pinned Favourites highlight + count
+    const favs = loadFavs();
+    renderFavsTray(favs);
+    document.getElementById('tray-title').textContent = '★ Favourites';
+    document.getElementById('tray-badge').textContent = favs.length + ' saved';
+  }
+}
+
+function switchTopTab(tab) {
+  activeTopTab = tab;
+  document.getElementById('tab-main').classList.toggle('active-tab', tab === 'main');
+  document.getElementById('tab-options').classList.toggle('active-tab', tab === 'options');
+
+  document.getElementById('sidebar-categories').style.display = tab === 'main' ? 'flex' : 'none';
+  document.getElementById('tray-head').style.display = tab === 'main' ? 'flex' : 'none';
+  document.getElementById('ch-list').style.display = tab === 'main' ? 'flex' : 'none';
+  document.getElementById('options-panel').style.display = tab === 'options' ? 'flex' : 'none';
+}
+
+// ════════════════════════════════════════════════════════════
+//  PLAYER
+// ════════════════════════════════════════════════════════════
+// Seamless switching: the new channel is loaded in a hidden <video> sitting
+// behind the one that's playing. Only once it is really playing with a little
+// buffer does it replace the old one, so the picture never goes black or
+// shows a buffering spinner mid-switch. The old channel keeps playing until
+// that moment.
+let playToken = 0;
+let stagingHls = null, stagingVid = null, stagingTimers = [];
+const STAGE_MIN_AHEAD_S = 2;      // seconds buffered ahead before we swap
+const STAGE_PLAY_GRACE_MS = 4000; // swap anyway this long after playback starts
+const STAGE_TIMEOUT_MS = 20000;   // give up on a channel after this long
+
+function teardownStaging() {
+  stagingTimers.forEach(t => { clearTimeout(t); clearInterval(t); });
+  stagingTimers = [];
+  if (stagingHls) { try { stagingHls.destroy(); } catch (e) {} stagingHls = null; }
+  if (stagingVid) {
+    try { stagingVid.pause(); stagingVid.removeAttribute('src'); stagingVid.load(); stagingVid.remove(); } catch (e) {}
+    stagingVid = null;
+  }
+}
+function setSwitchBadge(on) {
+  const b = document.getElementById('switch-badge');
+  if (b) b.style.display = on ? 'block' : 'none';
+}
+
+function playChannel(ch) {
+  currentUrl = ch.url;
+  updateFavCurrentBtn();
+  updateAllStars();
+  showPlayerControls();
+
+  document.querySelectorAll('.ch-card').forEach(c => {
+    c.classList.remove('active-stream');
+    const p = c.querySelector('.ch-play'); if (p) p.textContent = '▷';
+  });
+  const card = document.querySelector(`.ch-card[data-url="${CSS.escape(ch.url)}"]`);
+  if (card) { card.classList.add('active-stream'); const p = card.querySelector('.ch-play'); if (p) p.textContent = '▶'; }
+
+  document.querySelectorAll('.ts-row').forEach(r => r.classList.remove('active'));
+  const tsRow = document.querySelector(`.ts-row[data-url="${CSS.escape(ch.url)}"]`);
+  if (tsRow) tsRow.classList.add('active');
+
+  document.getElementById('npb-title').textContent = ch.name;
+  document.getElementById('npb-cat').textContent = ch.category;
+  document.getElementById('npb').classList.add('vis');
+
+  // A newer click always wins — drop whatever was still loading in the background
+  const token = ++playToken;
+  teardownStaging();
+  setSwitchBadge(true);
+
+  const oldVid = document.getElementById('vid');
+  const nv = document.createElement('video');
+  nv.setAttribute('playsinline', '');
+  nv.autoplay = true;
+  nv.controls = true;
+  nv.muted = true;                       // silent while it loads off-screen
+  nv.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;z-index:0';
+  oldVid.parentNode.insertBefore(nv, oldVid);
+  stagingVid = nv;
+
+  let done = false, playingSince = 0, hls = null;
+
+  function fail(msg) {
+    if (done || token !== playToken) return;
+    done = true;
+    teardownStaging();
+    setSwitchBadge(false);
+    showToast(msg || 'Stream dead — skipping to next…', 'error');
+    setTimeout(() => { if (token === playToken) playAdjacentChannel(1); }, 1200);
+  }
+
+  function ready() {
+    if (done || token !== playToken) return;
+    if (nv.readyState < 3 || nv.currentTime <= 0.2) return;
+    let ahead = 0;
+    try { const b = nv.buffered; if (b.length) ahead = b.end(b.length - 1) - nv.currentTime; } catch (e) {}
+    if (!playingSince) playingSince = Date.now();
+    if (ahead >= STAGE_MIN_AHEAD_S || Date.now() - playingSince >= STAGE_PLAY_GRACE_MS) commit();
+  }
+
+  function commit() {
+    if (done || token !== playToken) return;
+    done = true;
+    stagingTimers.forEach(t => { clearTimeout(t); clearInterval(t); });
+    stagingTimers = [];
+
+    const prevHls = hlsInst;
+    try { nv.volume = oldVid.volume; } catch (e) {}
+    nv.muted = oldVid.muted;
+    nv.style.cssText = '';               // join the layout exactly where the old one sits
+    nv.id = 'vid';
+    oldVid.id = '';
+    oldVid.remove();                     // same tick as the line above — no frame in between
+    stagingVid = null; stagingHls = null;
+    hlsInst = hls;
+    if (prevHls) { try { prevHls.destroy(); } catch (e) {} }
+    try { oldVid.pause(); oldVid.removeAttribute('src'); oldVid.load(); } catch (e) {}
+
+    document.getElementById('placeholder').style.display = 'none';
+    setSwitchBadge(false);
+
+    // Quality list for the channel that is now on screen
+    const qhud = document.getElementById('qhud');
+    const qsel = document.getElementById('qselect');
+    qhud.style.display = 'none';
+    qsel.innerHTML = '<option value="-1">Auto</option>';
+    if (hls && hls.levels && hls.levels.length > 1) {
+      qhud.style.display = 'flex';
+      hls.levels.forEach((lvl, i) => {
+        const o = document.createElement('option');
+        o.value = i; o.textContent = lvl.height ? lvl.height + 'p' : 'Track ' + (i + 1);
+        qsel.appendChild(o);
+      });
+    }
+    nv.play().catch(() => {});
+    // If the browser refuses sound without a recent tap (e.g. the very first auto-start), fall back to muted rather than a frozen frame
+    setTimeout(() => { if (nv.paused && nv.isConnected) { nv.muted = true; nv.play().catch(() => {}); } }, 400);
+    showPlayerControls();
+  }
+
+  nv.addEventListener('timeupdate', ready);
+  nv.addEventListener('progress', ready);
+  nv.addEventListener('playing', ready);
+  nv.addEventListener('error', () => fail());
+  stagingTimers.push(setInterval(ready, 250));
+  stagingTimers.push(setTimeout(() => fail('Channel took too long — skipping…'), STAGE_TIMEOUT_MS));
+
+  if (Hls.isSupported()) {
+    hls = new Hls({ maxMaxBufferLength: 8, startLevel: -1 });
+    stagingHls = hls;
+    hls.loadSource(ch.url);
+    hls.attachMedia(nv);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { nv.play().catch(() => {}); });
+    let netRetries = 0;
+    hls.on(Hls.Events.ERROR, (e, d) => {
+      if (!d.fatal) return;
+      if (done && hls === hlsInst) {     // already on screen — try to recover before giving up
+        if (d.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries++ < 2) { hls.startLoad(); return; }
+        if (d.type === Hls.ErrorTypes.MEDIA_ERROR && netRetries++ < 2)   { hls.recoverMediaError(); return; }
+        showToast('Stream dead — skipping to next…', 'error');
+        setTimeout(() => { if (token === playToken) playAdjacentChannel(1); }, 1200);
+      } else {
+        fail();
+      }
+    });
+  } else if (nv.canPlayType('application/vnd.apple.mpegurl')) {
+    nv.src = ch.url;
+    nv.play().catch(() => {});
+  } else {
+    fail('HLS not supported in this browser');
+  }
+}
+
+function switchQuality(v) { if (hlsInst) hlsInst.currentLevel = parseInt(v); }
+
+// ════════════════════════════════════════════════════════════
+//  M3U PARSE / IMPORT / EXPORT
+// ════════════════════════════════════════════════════════════
+function parseM3u(raw, source) {
+  source = source || 'import';
+  const lines = raw.split('\n');
+  const out = [];
+  let name = '', group = 'Imported Deck', logo = '', epgId = '';
+  for (const line of lines) {
+    const l = line.trim();
+    if (l.startsWith('#EXTINF:')) {
+      const gm = l.match(/group-title="([^"]+)"/); group = gm ? gm[1] : 'Imported Deck';
+      const lm = l.match(/tvg-logo="([^"]+)"/);    logo  = lm ? lm[1] : '';
+      const im = l.match(/tvg-id="([^"]+)"/);       epgId = im ? im[1] : '';
+      name = l.split(',').pop().trim() || 'Live Stream';
+    } else if (l.startsWith('http://') || l.startsWith('https://')) {
+      if (name) out.push({ name, category: group, logoUrl: logo, epgId, url: l, status: 'pending', source });
+      name = ''; logo = ''; epgId = '';
+    }
+  }
+  return out;
+}
+
+function openM3uModal() { document.getElementById('m3u-overlay').classList.add('open'); setTimeout(()=>document.getElementById('m3u-inp').focus(),80); }
+function closeM3uModal() { document.getElementById('m3u-overlay').classList.remove('open'); document.getElementById('m3u-inp').value=''; }
+
+function doLoadUrl() {
+  const url = document.getElementById('m3u-inp').value.trim();
+  if (!url) return;
+  const btn = document.getElementById('m3u-go-btn');
+  btn.textContent = '…'; btn.disabled = true;
+  loadM3uFrom(url, () => { btn.textContent='Load'; btn.disabled=false; closeM3uModal(); }, () => { btn.textContent='Load'; btn.disabled=false; });
+}
+
+function libLoad(url, name) {
+  showToast('Loading: ' + name + '…', 'success');
+  closeM3uModal();
+  loadM3uFrom(url, null, null);
+}
+
+function loadM3uFrom(url, onOk, onErr, source) {
+  fetch(url)
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(text => {
+      const parsed = parseM3u(text, source);
+      if (!parsed.length) { showToast('No valid streams in M3U', 'error'); if (onErr) onErr(); return; }
+      channels = [...channels, ...parsed];
+      if (!activeCategory) activeCategory = parsed[0].category;
+      renderAll();
+      showToast('Imported ' + parsed.length + ' channels — scanning…', 'success');
+      if (onOk) onOk();
+      runScanQueue();
+    })
+    .catch(err => { showToast('Fetch failed: ' + err.message, 'error'); if (onErr) onErr(); });
+}
+
+function exportM3u() {
+  const live = channels.filter(c => c.status === 'live');
+  if (!live.length) { showToast('No confirmed live channels to export', 'error'); return; }
+  let out = '#EXTM3U\n';
+  live.forEach(c => { out += `#EXTINF:-1 tvg-id="${c.epgId||''}" tvg-logo="${c.logoUrl}" group-title="${c.category}",${c.name}\n${c.url}\n`; });
+  const blob = new Blob([out], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'EmeraldIPTV_Active.m3u'; a.click(); URL.revokeObjectURL(a.href);
+  showToast('Exported ' + live.length + ' active channels', 'success');
+}
+
+// ════════════════════════════════════════════════════════════
+//  AUTO-DISCOVERY — fetch + scan several curated sources at once,
+//  merged and de-duplicated. Used on boot and every 6 hours after.
+//  Only touches channels tagged with a DISCOVERY_SOURCES tag, so
+//  anything manually imported or added via Xtream is never disturbed.
+// ════════════════════════════════════════════════════════════
+let discoveryInProgress = false;
+async function discoverChannels(isRefresh) {
+  if (discoveryInProgress) return;
+  discoveryInProgress = true;
+  const btn = document.getElementById('discover-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '🔍 Discovering…'; }
+
+  try {
+    setScanStrip('idle', isRefresh ? 'Refreshing sources…' : 'Discovering channels…');
+    setTsrLabel('Fetching playlists…');
+
+    // Drop the old discovery-tagged entries up front — fresh ones stream in
+    // source-by-source below, each starting its own scan pass as it lands,
+    // rather than waiting for the slowest of the five to show anything.
+    channels = channels.filter(c => !DISCOVERY_TAGS.has(c.source));
+    const seenUrls = new Set(channels.map(c => c.url));
+
+    let sourcesDone = 0, totalNew = 0;
+    const failedNames = [];
+
+    const tasks = DISCOVERY_SOURCES.map(src =>
+      fetch(src.url)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(text => {
+          const parsed = parseM3u(text, src.tag).filter(ch => {
+            if (seenUrls.has(ch.url)) return false;
+            seenUrls.add(ch.url);
+            return true;
+          });
+          if (parsed.length) {
+            channels = [...channels, ...parsed];
+            totalNew += parsed.length;
+            if (activeSidebarTab === 'cats') renderCategories();
+            runScanQueue({ silent: true }); // starts if idle; a no-op if a pass from an earlier source is already running — either way these new entries get picked up
+          }
+        })
+        .catch(() => { failedNames.push(src.name); })
+        .finally(() => {
+          sourcesDone++;
+          setTsrLabel(sourcesDone + '/' + DISCOVERY_SOURCES.length + ' sources loaded — ' + totalNew + ' channels queued');
+        })
+    );
+
+    await Promise.allSettled(tasks);
+
+    const okCount = DISCOVERY_SOURCES.length - failedNames.length;
+    if (!totalNew && okCount === 0) {
+      setScanStrip('idle', 'All sources failed — check connection or use Fetch M3U');
+      setTsrLabel('No playlist loaded');
+      if (!isRefresh) showToast('Could not reach any channel source', 'error');
+    } else {
+      showToast('📡 ' + okCount + '/' + DISCOVERY_SOURCES.length + ' sources — ' + totalNew + ' channels queued, scan continues in the background…', 'success');
+      if (failedNames.length) console.warn('Discovery: some sources failed:', failedNames.join(', '));
+    }
+  } finally {
+    discoveryInProgress = false;
+    if (btn) { btn.disabled = false; btn.textContent = '🔍 Discover Channels'; }
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  XTREAM CODES LOGIN — builds the standard get.php playlist URL
+//  and feeds it through the normal M3U import pipeline.
+// ════════════════════════════════════════════════════════════
+function doXtreamLogin() {
+  let server = document.getElementById('xt-server').value.trim();
+  const user = document.getElementById('xt-user').value.trim();
+  const pass = document.getElementById('xt-pass').value.trim();
+
+  if (!server || !user || !pass) {
+    showToast('Server, username and password are all required', 'error');
+    return;
+  }
+  if (!/^https?:\/\//i.test(server)) server = 'http://' + server;
+  server = server.replace(/\/+$/, ''); // strip trailing slash
+
+  // output=m3u8 so every channel resolves to an HLS manifest this player can probe
+  const url = server + '/get.php?username=' + encodeURIComponent(user)
+            + '&password=' + encodeURIComponent(pass)
+            + '&type=m3u_plus&output=m3u8';
+
+  const btn = document.getElementById('xt-go-btn');
+  btn.textContent = 'Connecting…'; btn.disabled = true;
+  loadM3uFrom(
+    url,
+    () => { btn.textContent = 'Connect & Load Channels'; btn.disabled = false; closeM3uModal(); },
+    () => { btn.textContent = 'Connect & Load Channels'; btn.disabled = false; },
+    'xtream'
+  );
+}
+
+// ════════════════════════════════════════════════════════════
+//  EPG ENGINE — "Now Playing" under each tile
+//  Opt-in only: these guide files are large (100MB+ per country),
+//  so nothing is fetched until the user turns the guide on.
+// ════════════════════════════════════════════════════════════
+const EPG_FETCH_TIMEOUT_MS = 25000;
+
+// GET a URL as text, direct first, corsproxy.io second (mirrors claudeCall's
+// fallback chain but GET-oriented and direct-first, since most static file
+// hosts don't require a proxy and going proxy-first would only add latency).
+async function fetchTextWithFallback(url, timeoutMs) {
+  const attempts = [url, 'https://corsproxy.io/?url=' + encodeURIComponent(url)];
+  let lastErr = '';
+  for (const attempt of attempts) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs || EPG_FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(attempt, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) { lastErr = 'HTTP ' + res.status; continue; }
+      return await res.text();
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = e.name === 'AbortError' ? 'Timed out' : e.message;
+    }
+  }
+  throw new Error(lastErr || 'Fetch failed');
+}
+
+// Lightweight XMLTV scan — a regex pass over <programme> blocks rather than a
+// full DOM parse, since these files can be huge and DOMParser on 100MB+ of
+// text risks hanging the tab. Only keeps programmes for channel ids that are
+// actually present in the loaded playlist, and only the one airing right now.
+function parseXmltvNowPlaying(xml, wantedIds) {
+  const map = new Map();
+  const re = /<programme\b[^>]*\bstart="(\d{14})[^"]*"[^>]*\bstop="(\d{14})[^"]*"[^>]*\bchannel="([^"]+)"[^>]*>([\s\S]*?)<\/programme>/g;
+  const toDate = s => new Date(
+    s.slice(0,4), s.slice(4,6)-1, s.slice(6,8), s.slice(8,10), s.slice(10,12), s.slice(12,14)
+  );
+  const now = new Date();
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    const [, start, stop, chId, body] = m;
+    if (!wantedIds.has(chId)) continue;
+    if (map.has(chId)) continue; // keep first (current) match only
+    const startD = toDate(start), stopD = toDate(stop);
+    if (now < startD || now >= stopD) continue;
+    const titleMatch = body.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+    if (!titleMatch) continue;
+    const title = titleMatch[1].replace(/<[^>]+>/g, '').trim();
+    if (title) map.set(chId, title);
+  }
+  return map;
+}
+
+async function loadEpgGuide() {
+  const wantedIds = new Set(channels.filter(c => c.epgId).map(c => c.epgId));
+  if (!wantedIds.size) {
+    showToast('No channels have a tvg-id — nothing to match against a guide', 'error');
+    return false;
+  }
+  epgLoading = true;
+  showToast('Fetching TV guide — this can take a while…', 'success');
+  try {
+    const xml = await fetchTextWithFallback(getEpgUrl());
+    epgNowMap = parseXmltvNowPlaying(xml, wantedIds);
+    epgLoading = false;
+    if (!epgNowMap.size) {
+      showToast('Guide loaded but matched 0 channels — check the EPG URL covers this playlist', 'error');
+      return false;
+    }
+    showToast('📅 Now-playing loaded for ' + epgNowMap.size + ' channels', 'success');
+    return true;
+  } catch (err) {
+    epgLoading = false;
+    epgNowMap = null;
+    showToast('EPG guide unavailable: ' + err.message, 'error');
+    return false;
+  }
+}
+
+async function toggleEpg() {
+  const btn = document.getElementById('epg-btn');
+  if (epgLoading) return;
+
+  if (epgEnabled) {
+    // Turn off — just stop showing now-playing lines, keep cached data
+    epgEnabled = false;
+    btn.classList.remove('on');
+    btn.textContent = '📅 EPG Guide';
+    if (activeSidebarTab === 'cats') renderChannels(); else renderFavsTray(loadFavs());
+    return;
+  }
+
+  btn.textContent = '📅 Loading…';
+  btn.disabled = true;
+  const ok = epgNowMap ? true : await loadEpgGuide();
+  btn.disabled = false;
+
+  if (ok) {
+    epgEnabled = true;
+    btn.classList.add('on');
+    btn.textContent = '📅 EPG On';
+  } else {
+    btn.textContent = '📅 EPG Guide';
+  }
+  if (activeSidebarTab === 'cats') renderChannels(); else renderFavsTray(loadFavs());
+}
+
+// ════════════════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════════════════
+// onSearch — see AI-aware version below
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+let toastTimer;
+function showToast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 3400);
+}
+
+// ════════════════════════════════════════════════════════════
+//  AI ENGINE — Claude API (key stored locally, never sent anywhere)
+// ════════════════════════════════════════════════════════════
+const AI_KEY_STORAGE = 'iptv_pro_claude_key_v1';
+const AI_MODEL       = 'claude-sonnet-4-6';
+
+// ── Key management ──
+function getAiKey() {
+  try { return localStorage.getItem(AI_KEY_STORAGE) || ''; } catch(e){ return ''; }
+}
+function saveAiKey() {
+  const val = document.getElementById('ai-key-inp').value.trim();
+  if (!val) { showToast('Enter a key first', 'error'); return; }
+  if (!val.startsWith('sk-ant-')) {
+    showToast('Invalid key format — must start with sk-ant-', 'error'); return;
+  }
+  try { localStorage.setItem(AI_KEY_STORAGE, val); } catch(e){}
+  updateAiKeyUI();
+  showToast('✦ API key saved securely', 'success');
+  closeAiModal();
+}
+function clearAiKey() {
+  try { localStorage.removeItem(AI_KEY_STORAGE); } catch(e){}
+  document.getElementById('ai-key-inp').value = '';
+  updateAiKeyUI();
+  showToast('API key removed', 'error');
+}
+function updateAiKeyUI() {
+  const key    = getAiKey();
+  const badge  = document.getElementById('ai-key-badge');
+  const dot    = document.getElementById('ai-status-dot');
+  const txt    = document.getElementById('ai-status-text');
+  const aiRow  = document.getElementById('ai-search-row');
+  const catBtn = document.getElementById('ai-cat-btn');
+
+  if (key) {
+    badge.className  = 'ai-key-badge has-key';
+    badge.textContent = '✦ AI ON';
+    dot.className    = 'ai-status-dot ok';
+    txt.textContent  = 'Key saved · ' + key.slice(0,14) + '…';
+    if (aiRow)  aiRow.style.display  = 'flex';
+    if (catBtn) catBtn.disabled = false;
+  } else {
+    badge.className  = 'ai-key-badge no-key';
+    badge.textContent = '🤖 AI';
+    dot.className    = 'ai-status-dot none';
+    txt.textContent  = 'No API key saved';
+    if (aiRow)  aiRow.style.display  = 'none';
+    if (catBtn) catBtn.disabled = true;
+  }
+}
+async function testAiKey() {
+  const key = getAiKey();
+  if (!key) { showToast('Save a key first', 'error'); return; }
+  const dot = document.getElementById('ai-status-dot');
+  const txt = document.getElementById('ai-status-text');
+  dot.className = 'ai-status-dot scanning'; txt.textContent = 'Testing connection…';
+  try {
+    const r = await claudeCall('Reply with exactly the word: OK', 20);
+    if (r.toLowerCase().includes('ok')) {
+      dot.className = 'ai-status-dot ok';
+      txt.textContent = 'Connected ✓  · ' + AI_MODEL;
+      showToast('✦ Claude API connected and working!', 'success');
+    } else {
+      dot.className = 'ai-status-dot ok';
+      txt.textContent = 'Connected ✓ (response: ' + r.slice(0,30) + ')';
+      showToast('✦ Connected! Got: ' + r.slice(0,40), 'success');
+    }
+  } catch(e) {
+    dot.className = 'ai-status-dot err';
+    txt.textContent = e.message.slice(0, 80);
+    showToast('Failed: ' + e.message.slice(0,60), 'error');
+  }
+}
+
+// ── Core API call ──
+// CORS note: Anthropic API blocks direct browser calls (no CORS headers).
+// We try multiple routes: saved proxy → public proxy → direct (works on web servers).
+const ANTHROPIC_DIRECT = 'https://api.anthropic.com/v1/messages';
+const PUBLIC_PROXY      = 'https://corsproxy.io/?url=https://api.anthropic.com/v1/messages';
+const PROXY_KEY         = 'iptv_pro_proxy_url_v1';
+const EPG_KEY            = 'iptv_pro_epg_url_v1';
+const EPG_DEFAULT_URL    = 'https://epg.pw/xmltv/epg_US.xml';
+
+function getProxyUrl() {
+  try { return localStorage.getItem(PROXY_KEY) || ''; } catch(e){ return ''; }
+}
+function saveProxyUrl(url) {
+  try { localStorage.setItem(PROXY_KEY, url); } catch(e){}
+}
+function getEpgUrl() {
+  try { return localStorage.getItem(EPG_KEY) || EPG_DEFAULT_URL; } catch(e){ return EPG_DEFAULT_URL; }
+}
+function saveEpgUrl(url) {
+  try { localStorage.setItem(EPG_KEY, url); } catch(e){}
+}
+
+async function claudeCall(userPrompt, maxTokens = 1000, systemPrompt = '') {
+  const key = getAiKey();
+  if (!key) throw new Error('No API key. Click 🤖 AI to add one.');
+
+  const body = {
+    model: AI_MODEL,
+    max_tokens: maxTokens,
+    messages: [{ role: 'user', content: userPrompt }]
+  };
+  if (systemPrompt) body.system = systemPrompt;
+  const payload = JSON.stringify(body);
+
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-api-key': key,
+    'anthropic-version': '2023-06-01'
+  };
+
+  // Build ordered list of endpoints to try
+  const customProxy = getProxyUrl().trim();
+  const endpoints = [];
+  if (customProxy) endpoints.push(customProxy);  // user-set proxy first
+  endpoints.push(PUBLIC_PROXY);                   // corsproxy.io fallback
+  endpoints.push(ANTHROPIC_DIRECT);               // direct last (works on web servers)
+
+  let lastErr = '';
+  for (const endpoint of endpoints) {
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: payload
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        lastErr = err.error?.message || 'HTTP ' + res.status;
+        // Don't retry on auth errors — wrong key, not a CORS issue
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Invalid API key — check your key in 🤖 AI settings');
+        }
+        continue;
+      }
+      const data = await res.json();
+      return data.content?.[0]?.text || '';
+    } catch(e) {
+      if (e.message.includes('Invalid API key')) throw e;
+      lastErr = e.message;
+      // continue to next endpoint
+    }
+  }
+
+  // All endpoints failed
+  throw new Error(
+    'CORS blocked — all routes failed. ' +
+    'Fix: Open 🤖 AI settings → enter a proxy URL, or serve this file from a web server. ' +
+    'Last error: ' + lastErr
+  );
+}
+
+// ── FEATURE 1: Smart Channel Search ──
+// Sends channel names to Claude, asks it to pick the best matches
+// for a natural-language query.
+let aiSearchResults = null; // null = not in AI search mode
+
+async function aiSmartSearch() {
+  const key = getAiKey();
+  if (!key) { openAiModal(); return; }
+
+  const query = (document.getElementById('ai-search-inp').value || '').trim();
+  if (!query) { showToast('Type something to search for', 'error'); return; }
+
+  const btn = document.getElementById('ai-search-btn');
+  btn.disabled = true; btn.classList.add('working'); btn.textContent = '✦ …';
+
+  // Collect live channels
+  const liveChannels = channels.filter(c => c.status === 'live');
+  if (!liveChannels.length) {
+    showToast('No live channels to search yet', 'error');
+    btn.disabled = false; btn.classList.remove('working'); btn.textContent = '✦ Ask';
+    return;
+  }
+
+  // Send compact list to Claude (name + original category, indexed)
+  const channelList = liveChannels
+    .map((c, i) => i + '|' + c.name + '|' + c.category)
+    .join('\n');
+
+  const prompt = `You are a TV channel search engine. The user is searching for: "${query}"
+
+Here is the indexed list of available live channels (index|name|category):
+${channelList}
+
+Return ONLY a JSON array of index numbers (integers) for the channels that best match the search query. Include up to 20 best matches. If nothing matches, return [].
+Example: [0,3,7,12]
+Return only the JSON array, nothing else.`;
+
+  try {
+    const raw  = await claudeCall(prompt, 200);
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const idxs  = JSON.parse(clean);
+
+    if (!Array.isArray(idxs) || idxs.length === 0) {
+      showToast('No matches found for "' + query + '"', 'error');
+      btn.disabled = false; btn.classList.remove('working'); btn.textContent = '✦ Ask';
+      return;
+    }
+
+    aiSearchResults = idxs.map(i => liveChannels[i]).filter(Boolean);
+
+    // Render results in tray
+    document.getElementById('tray-title').textContent = '✦ "' + query + '"';
+    document.getElementById('tray-badge').textContent = aiSearchResults.length + ' found';
+    renderAiResults(aiSearchResults, query);
+    showToast('✦ ' + aiSearchResults.length + ' channels found for "' + query + '"', 'success');
+
+  } catch(e) {
+    showToast('AI search error: ' + e.message, 'error');
+  }
+
+  btn.disabled = false; btn.classList.remove('working'); btn.textContent = '✦ Ask';
+}
+
+function renderAiResults(results, query) {
+  const listEl = document.getElementById('ch-list');
+  listEl.innerHTML = '';
+  results.forEach(ch => {
+    const card = buildChannelCard(ch, currentUrl === ch.url, isFav(ch.url), false);
+    card.classList.add('ai-match');
+    // Add AI result label at bottom of card
+    const bar = document.createElement('div');
+    bar.className = 'ai-result-bar';
+    bar.textContent = '✦ AI match';
+    card.appendChild(bar);
+    listEl.appendChild(card);
+  });
+}
+
+// Clear AI search results and go back to normal view
+function clearAiSearch() {
+  aiSearchResults = null;
+  document.getElementById('ai-search-inp').value = '';
+  renderAll();
+}
+
+// ── FEATURE 2: AI Auto-Categorise ──
+// Sends batches of channel names to Claude, gets category assignments back
+// Updates channel.category in place, then re-renders categories
+
+async function aiAutoCategorise() {
+  const key = getAiKey();
+  if (!key) { openAiModal(); return; }
+
+  const liveChannels = channels.filter(c => c.status === 'live');
+  if (!liveChannels.length) { showToast('No live channels to categorise', 'error'); return; }
+
+  const btn = document.getElementById('ai-cat-btn');
+  btn.disabled = true; btn.textContent = '✦ Categorising…';
+  showToast('✦ AI is categorising ' + liveChannels.length + ' channels…', 'success');
+
+  const VALID_CATS = ['Sports', 'News', 'Movies', 'Kids', 'Music', 'General'];
+  const BATCH_SIZE = 60; // names per API call to stay within token limits
+  let done = 0;
+
+  try {
+    for (let i = 0; i < liveChannels.length; i += BATCH_SIZE) {
+      const batch = liveChannels.slice(i, i + BATCH_SIZE);
+      const list  = batch.map((c, j) => j + '|' + c.name).join('\\n');
+
+      const prompt = `You are a TV channel categoriser. Assign each channel to exactly ONE category.
+
+Valid categories: Sports, News, Movies, Kids, Music, General
+
+Rules:
+- Sports: any sports, football, cricket, tennis, racing, fitness
+- News: news channels, current affairs, 24-hour news
+- Movies: movies, films, cinema, series, drama, thriller
+- Kids: children, cartoons, animation, Disney, Nickelodeon
+- Music: music channels, MTV, radio, audio
+- General: everything else — entertainment, lifestyle, religious, culture, cooking
+
+Channels (index|name):
+${list}
+
+Return ONLY a JSON object mapping index (string) to category name.
+Example: {"0":"Sports","1":"News","2":"General"}
+Return only the JSON, no explanation.`;
+
+      const raw   = await claudeCall(prompt, 400);
+      const clean = raw.replace(/```json|```/g, '').trim();
+      const map   = JSON.parse(clean);
+
+      // Apply categories
+      Object.entries(map).forEach(([idx, cat]) => {
+        const ch = batch[parseInt(idx)];
+        if (ch && VALID_CATS.includes(cat)) ch.category = cat;
+      });
+
+      done += batch.length;
+      btn.textContent = '✦ ' + Math.round(done/liveChannels.length*100) + '%…';
+    }
+
+    // Re-render with new categories
+    activeCategory = 'Sports'; // reset to first bucket
+    renderAll();
+    showToast('✦ AI categorised ' + liveChannels.length + ' channels!', 'success');
+
+  } catch(e) {
+    showToast('AI categorise error: ' + e.message, 'error');
+  }
+
+  btn.disabled = false; btn.textContent = '✦ AI Categorise';
+}
+
+// ── Modal open/close ──
+function openAiModal() {
+  const key = getAiKey();
+  if (key) document.getElementById('ai-key-inp').value = key.slice(0,10) + '…';
+  // Load saved proxy
+  const proxyInp = document.getElementById('ai-proxy-inp');
+  if (proxyInp) proxyInp.value = getProxyUrl();
+  // Load saved EPG guide URL
+  const epgInp = document.getElementById('epg-url-inp');
+  if (epgInp) epgInp.value = getEpgUrl();
+  document.getElementById('ai-modal-overlay').classList.add('open');
+  setTimeout(() => {
+    const inp = document.getElementById('ai-key-inp');
+    if (!getAiKey()) { inp.value = ''; inp.focus(); }
+  }, 80);
+}
+
+function saveProxyUrlFromInput() {
+  const val = (document.getElementById('ai-proxy-inp').value || '').trim();
+  saveProxyUrl(val);
+  showToast(val ? 'Proxy saved: ' + val.slice(0,40) : 'Proxy cleared — using auto (corsproxy.io)', 'success');
+}
+function saveEpgUrlFromInput() {
+  const val = (document.getElementById('epg-url-inp').value || '').trim() || EPG_DEFAULT_URL;
+  saveEpgUrl(val);
+  epgNowMap = null; // force a re-fetch under the new URL next time the guide is turned on
+  showToast('EPG guide URL saved: ' + val.slice(0,44), 'success');
+}
+function closeAiModal() {
+  document.getElementById('ai-modal-overlay').classList.remove('open');
+}
+
+// ── Wire normal search to clear AI results ──
+function onSearch(v) {
+  if (aiSearchResults && !v) { clearAiSearch(); return; }
+  aiSearchResults = null;
+  searchQuery = v;
+  renderChannels();
+  updateTrayBadge();
+}
+
+// AI UI init is called in main DOMContentLoaded boot
+
+// ── Close AI modal on overlay click / Escape ──
+document.getElementById('ai-modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeAiModal();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('m3u-overlay').classList.contains('open')) closeM3uModal();
+    if (document.getElementById('ai-modal-overlay').classList.contains('open')) closeAiModal();
+    if (aiSearchResults) clearAiSearch();
+    if (theaterActive) exitTheaterMode();
+  }
+  // Arrow keys for next/prev channel
+  if (e.key === 'ArrowRight') playAdjacentChannel(1);
+  if (e.key === 'ArrowLeft')  playAdjacentChannel(-1);
+});
+document.getElementById('m3u-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeM3uModal();
+});
+
+// ════════════════════════════════════════════════════════════
+//  FAVOURITES — persisted via localStorage
+// ════════════════════════════════════════════════════════════
+const FAV_KEY = 'iptv_pro_favourites_v1';
+
+function loadFavs() {
+  try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); }
+  catch(e) { return []; }
+}
+function saveFavs(arr) {
+  try { localStorage.setItem(FAV_KEY, JSON.stringify(arr)); } catch(e) {}
+}
+function isFav(url) {
+  return loadFavs().some(f => f.url === url);
+}
+function addFav(ch) {
+  const favs = loadFavs();
+  if (favs.some(f => f.url === ch.url)) return;
+  favs.unshift({ name: ch.name, category: ch.category, logoUrl: ch.logoUrl || '', url: ch.url });
+  saveFavs(favs);
+  refreshFavUI();
+  showToast('★ Added to Favourites: ' + ch.name, 'success');
+}
+function removeFav(url) {
+  const favs = loadFavs().filter(f => f.url !== url);
+  saveFavs(favs);
+  refreshFavUI();
+  updateAllStars();
+}
+function toggleFav(ch) {
+  if (isFav(ch.url)) { removeFav(ch.url); showToast('Removed from Favourites', 'error'); }
+  else addFav(ch);
+}
+
+// Refresh the sidebar fav list
+function refreshFavUI() {
+  // Refresh the pinned Favourites entry in the category list (count badge etc.)
+  if (document.getElementById('cat-list')) renderCategories();
+  if (activeSidebarTab === 'favs') renderFavsTray(loadFavs());
+}
+
+function renderFavsTray(favs) {
+  const listEl = document.getElementById('ch-list');
+  listEl.innerHTML = '';
+
+  if (favs.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">☆</div>
+      <div class="empty-title">No favourites yet</div>
+      <div class="empty-sub">Tap ★ on any channel to save it here</div>
+    </div>`;
+    return;
+  }
+
+  favs.forEach(ch => {
+    const isActive = currentUrl === ch.url;
+    const favd = true;
+    const card = buildChannelCard(ch, isActive, favd, true);
+    listEl.appendChild(card);
+  });
+}
+
+// Update the fav button to reflect current fav state (list rows no longer show stars)
+function updateAllStars() {
+  // also update the player overlay fav button
+  updateFavCurrentBtn();
+}
+
+// ════════════════════════════════════════════════════════════
+//  SHARED CARD BUILDER — replaces inline HTML in render fns
+// ════════════════════════════════════════════════════════════
+function buildChannelCard(ch, isActive, favd, isFavCard) {
+  const card = document.createElement('div');
+  card.className = [
+    'ch-card',
+    isFavCard ? 'fav-card' : 'st-live',
+    isActive ? 'active-stream' : ''
+  ].filter(Boolean).join(' ');
+  card.dataset.url = ch.url;
+  card.dataset.priority = regionalPriorityScore(ch);
+  card.title = ch.name; // no visible label in this compact view — native tooltip on hover
+
+  const fallbackEmoji = isFavCard ? '★' : catIcon(mergeCategoryName(ch.category));
+
+  // Logo image or fallback emoji
+  const imgHtml = ch.logoUrl
+    ? `<img src="${escHtml(ch.logoUrl)}" alt="${escHtml(ch.name)}"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
+          loading="lazy">
+       <span class="ch-logo-fallback" style="display:none">${fallbackEmoji}</span>`
+    : `<span class="ch-logo-fallback">${fallbackEmoji}</span>`;
+
+  card.innerHTML = `
+    <div class="ch-thumb">
+      ${imgHtml}
+      <span class="ch-live-dot"></span>
+    </div>`;
+
+  attachDragReorder(card);
+  card.addEventListener('click', () => { if (!card.dataset.suppressClick) playChannel(ch); });
+  return card;
+}
+
+// ── Long-press drag-to-reorder — Pointer Events, so it works the same on
+// touch and mouse. Requires a long-press before a drag engages, so a normal
+// quick swipe still scrolls the list instead of fighting it. ──
+const LONG_PRESS_MS = 380;
+const DRAG_CANCEL_PX = 10;
+
+function attachDragReorder(card) {
+  let pressTimer = null;
+  let dragging = false;
+  let startX = 0, startY = 0;
+
+  function onMoveBeforeDrag(e) {
+    if (Math.abs(e.clientX - startX) > DRAG_CANCEL_PX || Math.abs(e.clientY - startY) > DRAG_CANCEL_PX) {
+      clearTimeout(pressTimer);
+      document.removeEventListener('pointermove', onMoveBeforeDrag);
+      document.removeEventListener('pointerup', onUpBeforeDrag);
+    }
+  }
+  function onUpBeforeDrag() {
+    clearTimeout(pressTimer);
+    document.removeEventListener('pointermove', onMoveBeforeDrag);
+    document.removeEventListener('pointerup', onUpBeforeDrag);
+  }
+
+  function onDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return; // left-click only
+    startX = e.clientX; startY = e.clientY;
+    const pointerId = e.pointerId;
+
+    pressTimer = setTimeout(() => {
+      document.removeEventListener('pointermove', onMoveBeforeDrag);
+      document.removeEventListener('pointerup', onUpBeforeDrag);
+      dragging = true;
+      card.dataset.suppressClick = '1'; // this press was a reorder, not a channel switch
+      card.classList.add('reordering');
+      try { card.setPointerCapture(pointerId); } catch (err) {}
+      document.addEventListener('pointermove', onDragMove, { passive: false });
+      document.addEventListener('pointerup', onDragEnd);
+      document.addEventListener('pointercancel', onDragEnd);
+    }, LONG_PRESS_MS);
+
+    document.addEventListener('pointermove', onMoveBeforeDrag);
+    document.addEventListener('pointerup', onUpBeforeDrag);
+  }
+
+  function onDragMove(e) {
+    if (!dragging) return;
+    e.preventDefault(); // suppress scroll only once a reorder is actually engaged
+    const y = e.clientY;
+    card.style.transform = `translateY(${y - startY}px)`;
+
+    const list = card.parentElement;
+    if (!list) return;
+    const rows = [...list.children];
+    const idx = rows.indexOf(card);
+
+    const next = rows[idx + 1];
+    if (next) {
+      const r = next.getBoundingClientRect();
+      if (y > r.top + r.height / 2) {
+        list.insertBefore(next, card);
+        startY = y;
+        card.style.transform = 'translateY(0px)';
+        return;
+      }
+    }
+    const prev = rows[idx - 1];
+    if (prev) {
+      const r = prev.getBoundingClientRect();
+      if (y < r.top + r.height / 2) {
+        list.insertBefore(card, prev);
+        startY = y;
+        card.style.transform = 'translateY(0px)';
+      }
+    }
+  }
+
+  function onDragEnd() {
+    clearTimeout(pressTimer);
+    document.removeEventListener('pointermove', onDragMove);
+    document.removeEventListener('pointerup', onDragEnd);
+    document.removeEventListener('pointercancel', onDragEnd);
+    if (dragging) {
+      dragging = false;
+      card.classList.remove('reordering');
+      card.style.transform = '';
+      const list = card.parentElement;
+      if (list) syncChannelOrderFromDom(list);
+      setTimeout(() => { delete card.dataset.suppressClick; }, 50); // let click fire-and-be-ignored first
+    }
+  }
+
+  card.addEventListener('pointerdown', onDown);
+}
+
+// After a reorder, write the visible list's new order back into the
+// underlying channels array (channels not in this view keep their
+// existing relative order, just no longer interleaved with these).
+function syncChannelOrderFromDom(listEl) {
+  const urls = [...listEl.querySelectorAll('.ch-card[data-url]')].map(c => c.dataset.url);
+  const byUrl = new Map(channels.map(c => [c.url, c]));
+  const reordered = urls.map(u => byUrl.get(u)).filter(Boolean);
+  const shown = new Set(urls);
+  const remaining = channels.filter(c => !shown.has(c.url));
+  channels = [...reordered, ...remaining];
+}
+
+// ════════════════════════════════════════════════════════════
+//  THEATER MODE — fullscreen video + channel-switcher overlay,
+//  toggle-able alongside the normal sidebar+tray layout.
+//  Reuses playChannel/getActiveChannelList/catIcon — no separate
+//  playback or filtering logic.
+// ════════════════════════════════════════════════════════════
+function enterTheaterMode() {
+  if (theaterActive) return;
+  theaterActive = true;
+  document.body.classList.add('theater-active');
+  const btn = document.getElementById('npb-theater-btn');
+
+  btn.textContent = '⛶ Exit Theater';
+  btn.classList.add('on');
+  renderTheaterSwitcher();
+  // Start with the switcher open, using the exact same state the arrow
+  // button controls — so the arrow always has one real thing to toggle.
+  theaterSwitcherOpen = true;
+  document.body.classList.add('ts-open');
+  document.getElementById('ts-toggle').textContent = '›';
+
+  // Also request real fullscreen on the whole workspace (video + switcher + controls
+  // together), not just the bare <video> — that's what makes this genuinely fullscreen
+  // instead of a same-size-page view. Best-effort: if it fails or isn't supported,
+  // the CSS-based layout above still works on its own.
+  const ws = document.getElementById('main-workspace');
+  if (!document.fullscreenElement && ws.requestFullscreen) {
+    ws.requestFullscreen().catch(() => {});
+  }
+}
+
+function exitTheaterMode() {
+  if (!theaterActive) return;
+  theaterActive = false;
+  document.body.classList.remove('theater-active');
+  const btn = document.getElementById('npb-theater-btn');
+
+  btn.textContent = '⛶ Theater';
+  btn.classList.remove('on');
+  // Reset the switcher panel so next entry starts fresh
+  theaterSwitcherOpen = false;
+  document.body.classList.remove('ts-open');
+  document.getElementById('ts-toggle').textContent = '‹';
+
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function toggleTheaterMode() {
+  if (theaterActive) exitTheaterMode(); else enterTheaterMode();
+}
+
+// The <video> tag has native browser controls, which include their own
+// fullscreen button. That button fullscreens ONLY the <video> element —
+// since the sidebar/tray/switcher/controls are siblings, not descendants
+// of <video>, they'd all disappear. This listener catches that specific
+// case and redirects to the full workspace (+ theater UI) instead. It also
+// keeps our theater state in sync if fullscreen is exited via Esc or the
+// browser's own UI rather than our button.
+document.addEventListener('fullscreenchange', () => {
+  const video = document.getElementById('vid');
+  if (document.fullscreenElement === video) {
+    document.exitFullscreen().then(() => enterTheaterMode()).catch(() => {});
+  } else if (!document.fullscreenElement && theaterActive) {
+    exitTheaterMode();
+  }
+});
+
+// Prev/Fav/Next/Fullscreen reveal on mouse movement, auto-hide after 5s idle
+document.getElementById('main-workspace').addEventListener('mousemove', showPlayerControls);
+document.getElementById('main-workspace').addEventListener('mouseenter', showPlayerControls);
+
+function toggleTheaterSwitcher() {
+  theaterSwitcherOpen = !theaterSwitcherOpen;
+  document.body.classList.toggle('ts-open', theaterSwitcherOpen);
+  document.getElementById('ts-toggle').textContent = theaterSwitcherOpen ? '›' : '‹';
+}
+
+function renderTheaterSwitcher() {
+  const list = getActiveChannelList();
+  const wrap = document.getElementById('ts-list');
+  wrap.innerHTML = '';
+  list.forEach(ch => wrap.appendChild(buildTheaterRow(ch)));
+}
+
+function buildTheaterRow(ch) {
+  const row = document.createElement('div');
+  row.className = 'ts-row' + (ch.url === currentUrl ? ' active' : '');
+  row.dataset.url = ch.url;
+
+  const fallback = catIcon(mergeCategoryName(ch.category));
+  const logoHtml = ch.logoUrl
+    ? `<img src="${escHtml(ch.logoUrl)}" alt="" loading="lazy"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+       <span class="ts-fallback" style="display:none">${fallback}</span>`
+    : `<span class="ts-fallback">${fallback}</span>`;
+
+  row.innerHTML = `
+    <div class="ts-logo">${logoHtml}</div>
+    <div class="ts-info">
+      <div class="ts-name">${escHtml(ch.name)}</div>
+      <div class="ts-sub"><span class="ts-live-dot"></span>${escHtml(mergeCategoryName(ch.category))}</div>
+    </div>`;
+
+  row.addEventListener('click', () => playChannel(ch));
+  return row;
+}
+
+// ════════════════════════════════════════════════════════════
+//  AUTOPLAY FIRST CHANNEL + PLAY NEXT ON ERROR
+// ════════════════════════════════════════════════════════════
+let autoplayEnabled = true;
+let firstChannelPlayed = false;
+
+function tryAutoplayFirst(ch) {
+  if (firstChannelPlayed) return;
+  firstChannelPlayed = true;
+  showAutoplayBadge();
+  playChannel(ch);
+}
+
+function showAutoplayBadge() {
+  const badge = document.getElementById('autoplay-badge');
+  if (!badge) return;
+  badge.style.display = 'block';
+  clearTimeout(badge._timer);
+  badge._timer = setTimeout(() => { badge.style.display = 'none'; }, 3500);
+}
+
+function getActiveChannelList() {
+  // Returns the currently-visible ordered list of channels
+  if (activeSidebarTab === 'favs') return loadFavs();
+  const q = searchQuery.trim().toLowerCase();
+  return sortByPriority(q
+    ? channels.filter(c => c.status === 'live' && (c.name.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)))
+    : channels.filter(c => c.status === 'live' && mergeCategoryName(c.category) === activeCategory));
+}
+
+function playAdjacentChannel(dir) {
+  const list = getActiveChannelList();
+  if (!list.length) return;
+  const idx = list.findIndex(c => c.url === currentUrl);
+  let next = idx + dir;
+  if (next < 0) next = list.length - 1;
+  if (next >= list.length) next = 0;
+  if (list[next]) playChannel(list[next]);
+}
+
+function toggleFavCurrentChannel() {
+  const list = getActiveChannelList();
+  const ch = list.find(c => c.url === currentUrl);
+  if (!ch) { showToast('Play a channel first', 'error'); return; }
+  toggleFav(ch);
+  updateFavCurrentBtn();
+  updateAllStars();
+}
+
+function updateFavCurrentBtn() {
+  const btn = document.getElementById('btn-fav-current');
+  if (!btn || !currentUrl) return;
+  const on = isFav(currentUrl);
+  btn.textContent = on ? '★ Saved' : '☆ Fav';
+  btn.style.color = on ? '#e879f9' : '';
+  btn.style.borderColor = on ? '#e879f9' : '';
+}
+
+// Called by the Android wrapper on the hardware Back button.
+// Returns true if the page handled it (closed something), false to let the app exit.
+window.__androidBack = function () {
+  if (document.getElementById('ai-modal-overlay').classList.contains('open')) { closeAiModal(); return true; }
+  if (document.getElementById('m3u-overlay').classList.contains('open')) { closeM3uModal(); return true; }
+  if (theaterActive) { exitTheaterMode(); return true; }
+  if (activeTopTab === 'options') { switchTopTab('main'); return true; }
+  return false;
+};
+</script>
+</body>
+</html>
